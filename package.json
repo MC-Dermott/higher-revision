@@ -1,0 +1,13 @@
+{
+  "name": "higher-revision-site",
+  "version": "1.0.0",
+  "description": "Higher Applications of Maths revision site. site/ is static (GitHub Pages).",
+  "scripts": {
+    "test": "node tests/test_site.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MC-Dermott/higher-revision.git"
+  },
+  "type": "commonjs"
+}
