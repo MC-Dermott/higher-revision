@@ -286,3 +286,4 @@ table.gantt tr.right>th{background:var(--good-bg);color:var(--good)}table.gantt 
 .lessonbar{margin:4px 0 14px}.lessonbar .crumb{margin:0}
 .contents button.on{background:var(--tint);font-weight:800;border-left:3px solid var(--accent);margin-left:-2px}
 .teaching .lessonbar{display:none}
+.btn.tick{display:inline-flex;align-items:center;gap:8px;padding:10px 18px}.btn.tick input{width:18px;height:18px;margin:0;accent-color:var(--accent)}

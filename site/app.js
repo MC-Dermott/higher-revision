@@ -668,14 +668,18 @@
     app.innerHTML = `<h1>Timed test</h1><p class="soft">There is no help. You get your marks at the end. Each part is worth 1 point.</p>`;
     const chosen = new Set(UNITS);
     add(app, "h2", {}, "Units");
+    add(app, "p", {class: "soft"}, "Tick every unit you want in the test.");
     const row = add(app, "div", {class: "row"});
     for (const u of UNITS) {
-      const b = button(row, u, () => {
-        if (chosen.has(u)) chosen.delete(u); else chosen.add(u);
-        b.classList.toggle("on", chosen.has(u));
-        b.setAttribute("aria-pressed", chosen.has(u));
-      }, "on");
-      b.setAttribute("aria-pressed", "true");
+      const label = add(row, "label", {class: "btn tick on"});
+      const box = add(label, "input", {type: "checkbox"});
+      label.append(" " + u);
+      box.checked = true;
+      box.addEventListener("change", () => {
+        if (box.checked) chosen.add(u); else chosen.delete(u);
+        label.classList.toggle("on", box.checked);
+        warn.textContent = "";
+      });
     }
     add(app, "h2", {}, "Length");
     const row2 = add(app, "div", {class: "row"});
