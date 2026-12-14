@@ -27,7 +27,7 @@ SEED = 2026
 TYPES = [  # (site id, unit, topic, app level, title)
     ("level-repayment", "Finance", "Loan Schedules", "Spreadsheet: Level Repayment", "Loan schedule: level repayment"),
 ]
-LIVE = set()      # ids linked from their topic's Practice page; others are reachable only by their address
+LIVE = {"level-repayment"}      # ids linked from their topic's Practice page; others are reachable only by their address
 
 
 def number_kind(cell):
