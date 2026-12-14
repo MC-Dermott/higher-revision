@@ -445,33 +445,54 @@
     const topicIds = [...new Set(lesson.sections.flatMap(s => s.refs.map(r => r[0])))];
     const colour = COLOURS[lesson.unit] || "var(--accent)";
 
+    // every section is a page of its own; Spot the Mistake, where there is one, is the last page
+    const spot = lesson.spot && lesson.spot.length ? lesson.spot : null;
+    const titles = lesson.sections.map(x => x.title).concat(spot ? ["Spot the Mistake"] : []);
+    const pages = titles.length;
+    const part = parseInt(number, 10), onSection = part >= 1 && part <= pages;
+    const href = j => `#/learn/${lesson.id}/${j}`;
+    const done = j => j < n && sectionDone(lesson.sections[j]);
     app.innerHTML = "";
-    const hero = add(app, "section", {class: "hero", style: `--unit:${colour}`});
-    const words = add(hero, "div", {}, `<p class="crumb"><a href="#/learn">All lessons</a> / ${esc(lesson.unit)}</p><h1>${esc(lesson.title)}</h1>` +
-      (extra.summary ? `<p class="lead">${esc(extra.summary)}</p>` : "") +
-      (extra.realWorld ? `<div class="card realworld"><div class="kicker">When would I use this?</div>${esc(extra.realWorld)}</div>` : "") +
-      `<p class="row"><span class="pill">${n} section${n > 1 ? "s" : ""}</span>${lesson.worksheet ? '<span class="pill">Same as your class sheet</span>' : ""}</p>`);
-    const actions = add(words, "div", {class: "row"});
-    const goTo = j => document.getElementById("s" + j).scrollIntoView({behavior: "smooth"});
-    button(actions, "Start the lesson ↓", () => goTo(1), "primary");
-    button(actions, "Teach this lesson", () => { document.body.classList.add("teaching"); document.getElementById("s1").scrollIntoView(); });
-    if (extra.art) add(hero, "div", {class: "art"}, extra.art);
 
+    /* The lesson's front page: what it is, then one button per section. */
+    if (!onSection) {
+      const hero = add(app, "section", {class: "hero", style: `--unit:${colour}`});
+      const words = add(hero, "div", {}, `<p class="crumb"><a href="#/learn">All lessons</a> / ${esc(lesson.unit)}</p><h1>${esc(lesson.title)}</h1>` +
+        (extra.summary ? `<p class="lead">${esc(extra.summary)}</p>` : "") +
+        (extra.realWorld ? `<div class="card realworld"><div class="kicker">When would I use this?</div>${esc(extra.realWorld)}</div>` : "") +
+        `<p class="row"><span class="pill">${n} section${n > 1 ? "s" : ""}</span>${lesson.worksheet ? '<span class="pill">Same as your class sheet</span>' : ""}</p>`);
+      const actions = add(words, "div", {class: "row"});
+      add(actions, "a", {class: "btn primary", href: href(1)}, "Start the lesson →");
+      button(actions, "Teach this lesson", () => { document.body.classList.add("teaching"); location.hash = href(1); });
+      if (extra.art) add(hero, "div", {class: "art"}, extra.art);
+      const list = add(app, "div", {class: "sections"});
+      add(list, "h2", {}, "Sections");
+      titles.forEach((title, j) => add(list, "a", {class: "card secbtn", href: href(j + 1), style: `--unit:${colour}`},
+        `<span class="num">${j + 1}</span><strong>${esc(title)}</strong><i>${done(j) ? "✓ done" : "Open →"}</i>`));
+      const foot = add(app, "div", {class: "row foot"});
+      add(foot, "a", {class: "btn", href: "#/learn"}, "← All lessons");
+      for (const t of topicIds.slice(0, 1)) add(foot, "a", {class: "btn", href: "#/topic/" + t}, "Go straight to practice →");
+      return;
+    }
+
+    /* One section on its own page. */
+    add(app, "div", {class: "lessonbar"}, `<p class="crumb"><a href="#/learn">All lessons</a> / <a href="#/learn/${lesson.id}">${esc(lesson.title)}</a> / Section ${part} of ${pages}</p>`);
     const layout = add(app, "div", {class: "lesson"});
     const side = add(layout, "aside");
     add(side, "div", {class: "kicker"}, "In this lesson");
     const contents = add(side, "div", {class: "contents"});
-    const links = lesson.sections.map((s, j) => {
-      const b = add(contents, "button", {type: "button", onclick: () => goTo(j + 1)},
-        `<span>${j + 1}</span>${esc(s.title)}<i>${sectionDone(s) ? " ✓" : ""}</i>`);
-      return b;
-    });
+    const links = titles.map((title, j) => add(contents, "button", {type: "button", class: j + 1 === part ? "on" : "", onclick: () => { location.hash = href(j + 1); }},
+      `<span>${j + 1}</span>${esc(title)}<i>${done(j) ? " ✓" : ""}</i>`));
+    add(side, "p", {class: "small"}, `<a href="#/learn/${lesson.id}">← All sections</a>`);
     add(side, "div", {class: "kicker"}, "Then");
     for (const t of topicIds) add(side, "p", {class: "small"}, `<a href="#/topic/${t}">Practise ${esc(B.topics.find(x => x.id === t).name)}</a>`);
+
+    button(side, "Teach this lesson", () => document.body.classList.add("teaching"));
 
     const main = add(layout, "article");
     button(main, "Leave teaching view", () => document.body.classList.remove("teaching"), "leave");
     lesson.sections.forEach((section, j) => {
+      if (j + 1 !== part) return;
       const x = extraFor(section, j);
       const block = add(main, "section", {id: "s" + (j + 1), class: "partblock"});
       const head = add(block, "div", {class: "parthead"});
@@ -500,7 +521,7 @@
       }
       if (section.refs.length) checkBlock(block, section, () => { links[j].querySelector("i").textContent = " ✓"; });
     });
-    if (lesson.spot && lesson.spot.length) {      // Spot the Mistake: the pupil finds the error first, then looks
+    if (spot && part === pages) {      // Spot the Mistake: the pupil finds the error first, then looks
       const sec = add(main, "section", {class: "lessonpart"});
       add(sec, "h2", {}, "Spot the Mistake");
       add(sec, "p", {class: "soft"}, "Each answer has one common mistake. Work out the question yourself, find the mistake, then check.");
@@ -516,11 +537,10 @@
       });
     }
     const foot = add(main, "div", {class: "row foot"});
-    add(foot, "a", {class: "btn", href: "#/learn"}, "← All lessons");
-    for (const t of topicIds.slice(0, 1)) add(foot, "a", {class: "btn primary", href: "#/topic/" + t}, "Now practise →");
-    const part = parseInt(number, 10);
-    // pictures above the target have set sizes only once loaded, so jump after layout
-    if (part >= 1 && part <= n) requestAnimationFrame(() => document.getElementById("s" + part).scrollIntoView());
+    if (part > 1) add(foot, "a", {class: "btn", href: href(part - 1)}, `← ${esc(titles[part - 2])}`);
+    else add(foot, "a", {class: "btn", href: `#/learn/${lesson.id}`}, "← All sections");
+    if (part < pages) add(foot, "a", {class: "btn primary", href: href(part + 1)}, `Next: ${esc(titles[part])} →`);
+    else for (const t of topicIds.slice(0, 1)) add(foot, "a", {class: "btn primary", href: "#/topic/" + t}, "Now practise →");
   }
 
   // ---------------------------------------------------------------- pages
@@ -860,7 +880,7 @@
     const here = page === "topic" ? "practice" : page;
     document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#/" + here));
     tally();
-    if (!(inLesson && sub)) window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
   window.addEventListener("keydown", e => { if (e.key === "Escape") document.body.classList.remove("teaching"); });

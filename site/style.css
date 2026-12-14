@@ -279,3 +279,10 @@ figure .drawing{font-size:17px}figure .drawing .hi{font-size:20px}
 table.gantt{border-collapse:collapse;margin:8px 0}table.gantt th,table.gantt td{border:1px solid var(--line);min-width:30px;height:30px;text-align:center;padding:0}
 table.gantt td{cursor:pointer}table.gantt td.shade{background:var(--accent)}table.gantt td.spare{background:repeating-linear-gradient(45deg,var(--warn-bg),var(--warn-bg) 4px,var(--warn) 4px,var(--warn) 6px)}
 table.gantt tr.right>th{background:var(--good-bg);color:var(--good)}table.gantt tr.wrong>th{background:var(--bad-bg);color:var(--bad)}
+.sections{margin:22px 0}.sections h2{margin:0 0 10px}
+.card.secbtn{display:flex;align-items:center;gap:14px;margin-bottom:10px;padding:16px 18px;text-decoration:none;color:var(--ink);border-left:6px solid var(--unit,var(--accent))}
+.secbtn .num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--unit,var(--accent));color:#fff;font-weight:800;flex:none}
+.secbtn strong{flex:1;font-size:1.1rem}.secbtn i{font-style:normal;color:var(--soft);white-space:nowrap}.secbtn:hover{background:var(--tint)}
+.lessonbar{margin:4px 0 14px}.lessonbar .crumb{margin:0}
+.contents button.on{background:var(--tint);font-weight:800;border-left:3px solid var(--accent);margin-left:-2px}
+.teaching .lessonbar{display:none}
