@@ -625,6 +625,11 @@
         `<h3>${esc(l.name)}</h3><div class="bar"><i style="width:${100 * s.right / s.n}%"></i></div><div class="soft small">${s.right}/${s.n} right</div>`);
       a.addEventListener("click", e => { e.preventDefault(); runSet(l.name, esc(t.name), () => pick([l], 6), "#/topic/" + t.id); });
     }
+    for (const type of (window.SHEETS || []).filter(x => x.live && x.unit === t.unit && x.topic === t.name)) {
+      add(app, "h2", {}, "On a spreadsheet");
+      add(add(app, "div", {class: "grid"}), "a", {class: "card", href: "#/sheet/" + type.id, style: `--unit:${COLOURS[t.unit] || "var(--accent)"}`},
+        `<h3>${esc(type.title)}</h3><div class="soft small">Type formulas, fill down and Goal Seek. ${type.variations.length} questions.</div>`);
+    }
     const wanted = PP_ALIAS[t.name] || t.name;
     const key = [t.unit + "|" + wanted, ...Object.keys(B.pastPapers)].find(k => B.pastPapers[k] && k.split("|")[1] === wanted);
     if (key) { add(app, "h2", {}, "Real SQA questions"); papers(app, wanted, B.pastPapers[key]); }
@@ -885,12 +890,15 @@
     stopClock(); test = null;
     if (window.speechSynthesis) speechSynthesis.cancel();
     const [page = "", arg, sub] = location.hash.replace(/^#\/?/, "").split("/");
-    const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps: () => gaps(arg), test: testSetup, gym, results};
+    const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps: () => gaps(arg), sheet: () => {
+      const type = (window.SHEETS || []).find(x => x.id === arg);
+      return type ? window.sheetPage(app, type, sub) : practice();
+    }, test: testSetup, gym, results};
     const inLesson = page === "learn" && !!arg;
-    document.body.classList.toggle("wide", inLesson);
+    document.body.classList.toggle("wide", inLesson || page === "sheet");
     if (!inLesson) document.body.classList.remove("teaching");
     (pages[page] || home)();
-    const here = page === "topic" ? "practice" : page;
+    const here = page === "topic" || page === "sheet" ? "practice" : page;
     document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#/" + here));
     tally();
     window.scrollTo(0, 0);

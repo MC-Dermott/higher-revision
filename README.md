@@ -9,6 +9,13 @@ Static site: open `site/index.html` or serve `site/`. **Published at https://mc-
     ~/Documents/Projects/Maths/N5apps/venv/bin/python export_bank.py
     node tests/test_site.js
 
+## Spreadsheet questions (pilot)
+`export_sheets.py` (run like `export_bank.py`) writes `site/data/sheets.js` and blank workbooks in `site/sheets/`. The page is
+`site/sheet_ui.js` (`#/sheet/<type>`; linked from the topic's Practice page only once the id is in `LIVE` in `export_sheets.py`); formulas, fill down, Goal Seek and marking are in
+`site/sheet_engine.js`. `tests/test_sheets.js` checks every variation against the app's numbers. So far: Loan Schedules level
+repayment only. To add a type, add it to `TYPES` in `export_sheets.py` and run the tests; the marking treats a yellow money cell
+typed as a number as right within 1p (Goal Seek on a penny-rounded schedule can differ from the app's annuity answer by 1p).
+
 ## What is in it
 - Units, in order: **Finance, Planning, Modelling, Statistics**, then **Project** (lessons and a self-check quiz) and the **Skills Gym**.
 - Learn, Practice, Gap Buster (14 areas from `Higher Apps/References/COMMON-ERRORS.md`, in `site/gaps.js`), Test, Skills Gym, Results; Higher

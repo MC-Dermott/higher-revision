@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Higher Applications of Maths revision site. site/ is static (GitHub Pages).",
   "scripts": {
-    "test": "node tests/test_site.js"
+    "test": "node tests/test_site.js && node tests/test_sheets.js"
   },
   "repository": {
     "type": "git",
