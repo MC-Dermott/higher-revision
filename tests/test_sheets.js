@@ -3,6 +3,12 @@ const path = require("path"), fs = require("fs"), assert = require("assert");
 const site = path.join(__dirname, "..", "site");
 global.window = {};
 require(path.join(site, "data", "sheets.js"));
+require(path.join(site, "data", "bank.js"));
+// a spreadsheet set to sit in a lesson must name a section that exists
+for (const type of window.SHEETS.filter(t => t.lesson)) {
+  const lesson = window.BANK.lessons.find(l => l.id === type.lesson[0]);
+  assert(lesson && lesson.sections.some(s => s.title === type.lesson[1]), `${type.id}: lesson section not found: ${type.lesson}`);
+}
 const S = require(path.join(site, "sheet_engine.js"));
 
 // formulas behave as in Excel

@@ -34,7 +34,8 @@
     return String(Number(v.toPrecision(10)));
   }
 
-  function page(app, type, number) {
+  /* A page of its own, or with {embed: true} a block inside a lesson section. */
+  function page(app, type, number, {embed = false} = {}) {
     const count = type.variations.length;
     const index = Math.min(Math.max(parseInt(number, 10) || 1, 1), count) - 1;
     const v = type.variations[index];
@@ -45,9 +46,12 @@
     const firstInput = Object.keys(v.cells).find(r => v.cells[r].input);
 
     app.innerHTML = "";
-    add(app, "p", {class: "crumb"}, `<a href="#/${topicId ? "topic/" + topicId : "practice"}">← ${esc(type.topic)}</a>`);
-    add(app, "h1", {}, esc(type.title));
-    add(app, "p", {class: "soft"}, `Question ${index + 1} of ${count}`);
+    if (embed) add(app, "div", {class: "kicker"}, `Have a go on the spreadsheet · question ${index + 1} of ${count}`);
+    else {
+      add(app, "p", {class: "crumb"}, `<a href="#/${topicId ? "topic/" + topicId : "practice"}">← ${esc(type.topic)}</a>`);
+      add(app, "h1", {}, esc(type.title));
+      add(app, "p", {class: "soft"}, `Question ${index + 1} of ${count}`);
+    }
     add(app, "div", {class: "card q"}, v.text.split(/\n+/).map(p => `<p>${esc(p)}</p>`).join(""));
     add(app, "details", {class: "card q"}, `<summary>How to use this spreadsheet</summary><ul>
       <li>Click a yellow cell. Type. Press Enter. A formula starts with <b>=</b>.</li>
@@ -91,7 +95,10 @@
     button(actions, "Check my answers", () => check(), "primary");
     const showButton = button(actions, "Show solution", () => toggleSolution());
     button(actions, "Start again", () => { if (!Object.keys(entries).length) return; remember(); entries = {}; marks = {}; save(key, entries); draw(); feedback.innerHTML = "Cleared. Press Undo to get your work back."; });
-    add(actions, "a", {class: "btn", href: `#/sheet/${type.id}/${(index + 1) % count + 1}`}, "Another question →");
+    const next = (index + 1) % count + 1;
+    // inside a lesson the next question replaces this one, so the pupil stays in the lesson
+    if (embed) button(actions, "Another question →", () => { page(app, type, next, {embed}); app.scrollIntoView({block: "start"}); });
+    else add(actions, "a", {class: "btn", href: `#/sheet/${type.id}/${next}`}, "Another question →");
     add(actions, "a", {class: "btn", href: v.file, download: `${type.id}-${index + 1}.xlsx`}, "Download for Excel");
     const feedback = add(app, "div", {class: "xl-feedback", role: "status"});
     const worked = add(app, "div", {class: "card q"});
@@ -113,7 +120,7 @@
         const c = v.cells[ref] || {};
         const value = c.input || c.v !== undefined ? got.value(ref) : null;
         td.textContent = format(value, c.fmt);
-        td.className = [c.input ? "in" : "", c.head ? "head" : "", typeof value === "number" ? "xl-n" : "",
+        td.className = [c.input ? "in" : "", c.head ? "xl-h" : "", typeof value === "number" ? "xl-n" : "",
           value && value.error ? "err" : "", !solution && c.input && ref in marks ? (marks[ref] ? "wrong" : "right") : ""].join(" ").trim();
       }
       highlight();

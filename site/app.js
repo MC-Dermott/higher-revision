@@ -512,6 +512,8 @@
         workedExample(block, e, (x.predict || [])[k]);
       });
       for (const name of sims.filter(s => labNames.has(s))) window.SIMS[name](add(block, "div", {class: "card q"}));
+      for (const type of (window.SHEETS || []).filter(t => t.live && t.lesson && t.lesson[0] === lesson.id && t.lesson[1] === section.title))
+        window.sheetPage(add(block, "div", {class: "card q xl-embed"}), type, 1, {embed: true});
       if (x.keyIdea) add(block, "div", {class: "keyidea"}, `<div class="kicker">Remember</div>${esc(x.keyIdea)}`);
       if (x.why) add(block, "details", {class: "card q"}, `<summary>Why? ${esc(x.why[0])}</summary><p>${esc(x.why[1])}</p>`);
       if (section.warnings.length) {

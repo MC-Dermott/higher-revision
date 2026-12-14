@@ -11,7 +11,7 @@ Static site: open `site/index.html` or serve `site/`. **Published at https://mc-
 
 ## Spreadsheet questions (pilot)
 `export_sheets.py` (run like `export_bank.py`) writes `site/data/sheets.js` and blank workbooks in `site/sheets/`. The page is
-`site/sheet_ui.js` (`#/sheet/<type>`; linked from the topic's Practice page only once the id is in `LIVE` in `export_sheets.py`); formulas, fill down, Goal Seek and marking are in
+`site/sheet_ui.js` (`#/sheet/<type>`; linked from the topic's Practice page and shown inside the lesson section named in `TYPES`, only once the id is in `LIVE` in `export_sheets.py`); formulas, fill down, Goal Seek and marking are in
 `site/sheet_engine.js`. `tests/test_sheets.js` checks every variation against the app's numbers. So far: Loan Schedules level
 repayment only. To add a type, add it to `TYPES` in `export_sheets.py` and run the tests; the marking treats a yellow money cell
 typed as a number as right within 1p (Goal Seek on a penny-rounded schedule can differ from the app's annuity answer by 1p).

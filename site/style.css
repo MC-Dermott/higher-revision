@@ -297,9 +297,10 @@ table.xl{border-collapse:separate;border-spacing:0;font-size:14px;user-select:no
 .xl thead th{position:sticky;top:0;z-index:2;background:var(--tint)}
 .xl tbody th{position:sticky;left:0;background:var(--tint);min-width:36px}
 .xl td{cursor:cell}.xl td.xl-n{text-align:right;font-variant-numeric:tabular-nums}
-.xl td.head{background:#1f3864;color:#fff;font-weight:700;white-space:normal;text-align:center}
+.xl td.xl-h{background:#1f3864;color:#fff;font-weight:700;white-space:normal;text-align:center}
 .xl td.in{background:#fff6a8;color:#1b1b1b}
 .xl td.right{background:var(--good-bg);color:var(--good)}.xl td.wrong{background:var(--bad-bg);color:var(--bad)}.xl td.err{color:#b00020}
 .xl td[aria-selected]{box-shadow:inset 0 0 0 2px var(--accent)}
 table.xl{margin:0;width:auto}
 @media (max-width:600px){.xl th,.xl td{font-size:13px;padding:3px 5px}.xl thead th{min-width:76px!important}.xl td{white-space:normal}.xl td.xl-n{white-space:nowrap}}
+.xl-embed{min-width:0}.lesson article{min-width:0}

@@ -24,8 +24,9 @@ from core.engine import question_factory as factory  # noqa: E402
 QUAL = "Higher"
 VARIATIONS = 12
 SEED = 2026
-TYPES = [  # (site id, unit, topic, app level, title)
-    ("level-repayment", "Finance", "Loan Schedules", "Spreadsheet: Level Repayment", "Loan schedule: level repayment"),
+TYPES = [  # (site id, unit, topic, app level, title, [lesson id, section title] to sit in, or None)
+    ("level-repayment", "Finance", "Loan Schedules", "Spreadsheet: Level Repayment", "Loan schedule: level repayment",
+     ["finance-loan-schedules", "Finding the level repayment with a spreadsheet"]),
 ]
 LIVE = {"level-repayment"}      # ids linked from their topic's Practice page; others are reachable only by their address
 
@@ -82,7 +83,7 @@ def main():
     shutil.rmtree(SITE / "sheets", ignore_errors=True)
     (SITE / "sheets").mkdir(parents=True)
     out = []
-    for type_id, unit, topic, level, title in TYPES:
+    for type_id, unit, topic, level, title, lesson in TYPES:
         variations, seen = [], set()
         while len(variations) < VARIATIONS:
             with contextlib.redirect_stdout(io.StringIO()):
@@ -99,7 +100,7 @@ def main():
             variations.append({"id": name, "text": wording(q.question_text), "answer": q.correct_answer,
                                "answerCell": q.metadata["spreadsheet_answer_cell"][1],
                                "file": f"sheets/{name}.xlsx", "worked": q.worked_solution, "check": check, **grid(q)})
-        out.append({"id": type_id, "unit": unit, "topic": topic, "title": title, "live": type_id in LIVE, "variations": variations})
+        out.append({"id": type_id, "unit": unit, "topic": topic, "title": title, "live": type_id in LIVE, "lesson": lesson, "variations": variations})
     (SITE / "data" / "sheets.js").write_text("window.SHEETS = " + json.dumps(out, ensure_ascii=False) + ";\n")
     print(f"{len(out)} spreadsheet question type(s), {sum(len(t['variations']) for t in out)} variations")
 
