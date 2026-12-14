@@ -10,10 +10,12 @@
 
   const colNumber = letters => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
   const colName = n => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
-  const splitRef = ref => { const m = /^([A-Z]+)(\d+)$/.exec(ref); return {col: colNumber(m[1]), row: +m[2]}; };
+  // a key is "B4", or "Sheet!B4" in a workbook with more than one sheet
+  const sheetOf = key => key.slice(0, key.indexOf("!") + 1);
+  const splitRef = key => { const m = /([A-Z]+)(\d+)$/.exec(key); return {col: colNumber(m[1]), row: +m[2]}; };
 
   // ------------------------------------------------------------------ formulas
-  const TOKEN = /\s*(?:("(?:[^"]|"")*")|(\$?[A-Za-z]{1,2}\$?\d+)(?![A-Za-z0-9_(])|([A-Za-z][A-Za-z.]*)|(\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+)|(<>|<=|>=|[-+*/^&=<>(),:%;]))/y;
+  const TOKEN = /\s*(?:("(?:[^"]|"")*")|((?:[A-Za-z][A-Za-z0-9_]*!)?\$?[A-Za-z]{1,2}\$?\d+)(?![A-Za-z0-9_(])|([A-Za-z][A-Za-z.]*)|(\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+)|(<>|<=|>=|[-+*/^&=<>(),:%;]))/y;
 
   function tokens(text) {
     const out = [];
@@ -23,7 +25,10 @@
       const m = TOKEN.exec(text);
       if (!m) fail("#ERROR!");
       if (m[1]) out.push({t: "str", v: m[1].slice(1, -1).replace(/""/g, '"')});
-      else if (m[2]) out.push({t: "ref", v: m[2].toUpperCase().replace(/\$/g, "")});
+      else if (m[2]) {
+        const [cell, name] = m[2].split("!").reverse();       // "Minimum!F11": the sheet keeps its own spelling
+        out.push({t: "ref", v: (name ? name + "!" : "") + cell.toUpperCase().replace(/\$/g, "")});
+      }
       else if (m[3]) out.push({t: "name", v: m[3].toUpperCase()});
       else if (m[4]) out.push({t: "num", v: +m[4]});
       else out.push({t: "op", v: m[5]});
@@ -96,6 +101,9 @@
     return n;
   };
   const numbers = args => args.flatMap(a => Array.isArray(a) ? a.filter(v => typeof v === "number") : [num(a)]);
+  // = and <> also compare words ("yes"), without minding capitals
+  const same = (x, y) => (typeof x === "string" && x !== "") || (typeof y === "string" && y !== "")
+    ? String(x ?? "").toLowerCase() === String(y ?? "").toLowerCase() : num(x) === num(y);
   const median = list => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const mean = list => list.length ? list.reduce((t, v) => t + v, 0) / list.length : fail("#DIV/0!");
 
@@ -126,26 +134,27 @@
     },
   };
 
-  function run(node, read) {
+  function run(node, read, here) {
     if ("v" in node) return node.v;
-    if (node.ref) return read(node.ref);
+    const full = ref => ref.includes("!") ? ref : here + ref;
+    if (node.ref) return read(full(node.ref));
     if (node.range) {
-      const [a, b] = node.range.map(splitRef), out = [];
+      const [a, b] = node.range.map(splitRef), out = [], on = sheetOf(full(node.range[0]));
       for (let r = Math.min(a.row, b.row); r <= Math.max(a.row, b.row); r++)
-        for (let c = Math.min(a.col, b.col); c <= Math.max(a.col, b.col); c++) out.push(read(colName(c) + r));
+        for (let c = Math.min(a.col, b.col); c <= Math.max(a.col, b.col); c++) out.push(read(on + colName(c) + r));
       return out;
     }
-    if (node.neg) return -num(run(node.neg, read));
+    if (node.neg) return -num(run(node.neg, read, here));
     if (node.fn === "IF") {
-      const test = num(run(node.args[0], read));
+      const test = num(run(node.args[0], read, here));
       const branch = node.args[test ? 1 : 2];
-      return branch ? run(branch, read) : false;
+      return branch ? run(branch, read, here) : false;
     }
-    if (node.fn) return FUNCTIONS[node.fn](node.args.map(a => run(a, read)));
-    const x = run(node.a, read), y = run(node.b, read);
+    if (node.fn) return FUNCTIONS[node.fn](node.args.map(a => run(a, read, here)));
+    const x = run(node.a, read, here), y = run(node.b, read, here);
     if (node.op === "&") return String(x ?? "") + String(y ?? "");
-    if (node.op === "=") return num(x) === num(y);
-    if (node.op === "<>") return num(x) !== num(y);
+    if (node.op === "=") return same(x, y);
+    if (node.op === "<>") return !same(x, y);
     const a = num(x), b = num(y);
     const out = node.op === "+" ? a + b : node.op === "-" ? a - b : node.op === "*" ? a * b
       : node.op === "/" ? (b === 0 ? fail("#DIV/0!") : a / b) : node.op === "^" ? Math.pow(a, b)
@@ -188,7 +197,7 @@
       depth++;
       let v;
       try {
-        v = run(tree(raw), read);
+        v = run(tree(raw), read, sheetOf(ref));
         if (Array.isArray(v)) v = {error: "#VALUE!"};
         else if (v === null) v = 0;            // as in Excel, a formula on an empty cell shows 0
       } catch (e) {
@@ -199,8 +208,9 @@
       done.set(ref, v);
       return v;
     }
-    // top to bottom first, so long schedules never recurse deeply
-    Object.keys(cells).sort((a, b) => splitRef(a).row - splitRef(b).row).forEach(value);
+    // top to bottom, summaries of other sheets last, so long schedules never recurse deeply
+    const later = key => String(cells[key]).includes("!") ? 1 : 0;
+    Object.keys(cells).sort((a, b) => later(a) - later(b) || splitRef(a).row - splitRef(b).row).forEach(value);
     return {value};
   }
 
@@ -222,63 +232,90 @@
       return typeof v === "number" ? v - target : NaN;
     };
     const start = literal(cells[change]);
-    let x0 = typeof start === "number" ? start : 0, x1 = x0 ? x0 * 1.01 : 1;
-    let y0 = f(x0), y1 = f(x1);
-    for (let k = 0; k < 100; k++) {
-      if (!Number.isFinite(y0) || !Number.isFinite(y1)) return null;
-      if (Math.abs(y1) < 0.0005) return x1;
-      if (y1 === y0) return null;
-      const next = x1 - y1 * (x1 - x0) / (y1 - y0);
-      [x0, y0, x1] = [x1, y1, next];
-      y1 = f(x1);
+    // secant method from a few starting pairs: rates need small guesses, repayments large ones
+    const guesses = [[0.01, 0.011], [100, 110], [1, 2], [0.001, 0.002]];
+    if (typeof start === "number" && start) guesses.unshift([start, start * 1.01]);
+    for (let [x0, x1] of guesses) {
+      let y0 = f(x0), y1 = f(x1), k = 0;
+      for (; k < 100 && Number.isFinite(y0) && Number.isFinite(y1); k++) {
+        if (Math.abs(y1) < 0.0005) return x1;
+        if (y1 === y0) break;
+        const next = x1 - y1 * (x1 - x0) / (y1 - y0);
+        [x0, y0, x1] = [x1, y1, next];
+        y1 = f(x1);
+      }
+      // rounding inside the sheet can stop it a few pence short
+      if (Number.isFinite(y1) && Math.abs(y1) < 0.05) return x1;
     }
-    return Math.abs(y1) < 0.05 ? x1 : null;     // rounding inside the sheet can stop it a few pence short
+    return null;
   }
 
   // ------------------------------------------------------------------ one question
-  /* The whole sheet: the fixed cells plus what the pupil has typed. */
-  function sheetCells(variation, entries) {
-    const cells = {};
-    for (const [ref, c] of Object.entries(variation.cells)) cells[ref] = c.input ? entries[ref] ?? "" : c.v;
-    return cells;
+  const keyOf = (question, sheet, ref) => question.sheets.length > 1 ? sheet.name + "!" + ref : ref;
+
+  /* Every cell as {key: {input, sol, v, fmt, head}}. In the frequency table, once a participant's
+     row is deleted the rows below move up, as they would in Excel. */
+  function layout(question, deleted) {
+    const out = {};
+    for (const sheet of question.sheets)
+      for (const [ref, c] of Object.entries(sheet.cells)) out[keyOf(question, sheet, ref)] = c;
+    const d = question.delete;
+    if (d && deleted)
+      for (const col of d.cols)
+        for (let r = deleted; r <= d.to; r++) {
+          if (r < d.to && out[col + (r + 1)]) out[col + r] = out[col + (r + 1)];
+          else delete out[col + r];
+        }
+    return out;
   }
-  const solutionCells = variation =>
-    Object.fromEntries(Object.entries(variation.cells).map(([ref, c]) => [ref, c.input ? c.sol : c.v]));
 
-  const tolerance = fmt => fmt === "percent" ? 0.000005 : 0.0051;
+  const sheetCells = (question, entries, deleted) => Object.fromEntries(
+    Object.entries(layout(question, deleted)).map(([key, c]) => [key, c.input ? entries[key] ?? "" : c.v]));
+  // the finished workbook: with the right row gone, its yellow cells hold the model answers
+  const solutionCells = question => Object.fromEntries(
+    Object.entries(layout(question, question.delete && question.delete.row))
+      .filter(([, c]) => !(c.input && c.sol === null))
+      .map(([key, c]) => [key, c.input ? c.sol : c.v]));
 
-  /* Marks every yellow cell on its value; where the answer is a formula, a typed number does not count. */
-  function markSheet(variation, entries) {
-    const got = compute(sheetCells(variation, entries));
-    const model = solutionCells(variation);
-    /* A repayment typed as a number may be 1p either side: Goal Seek on a sheet that rounds interest
-       to the penny can stop there. The other cells are then marked from the pupil's figure. */
-    for (const [ref, c] of Object.entries(variation.cells)) {
-      const v = literal(entries[ref]);
-      if (c.input && c.fmt === "money" && typeof c.sol === "number" && typeof v === "number" &&
-          Math.abs(v - c.sol) < 0.0101 && Math.abs(v - excelRound(v, 2)) < 1e-7) model[ref] = v;
-    }
+  const tolerance = (fmt, formula, target) => fmt === "percent" ? 0.000005
+    : fmt === "money" || formula ? 0.0051 : 1e-6 * Math.max(1, Math.abs(target));
+
+  /* Marks every yellow cell on its value; where the answer is a formula, a typed number does not
+     count. Yellow cells the finished sheet leaves blank (rows after a loan is paid off) are not marked. */
+  function markSheet(question, entries, deleted) {
+    const cells = layout(question, question.delete && question.delete.row);
+    const got = compute(sheetCells(question, entries, deleted));
+    const model = solutionCells(question);
+    /* Where the question allows it, a repayment typed as a number may be 1p either side: Goal Seek on
+       a sheet that rounds interest to the penny can stop there. The rest is marked from the pupil's figure. */
+    if (question.penny)
+      for (const [key, c] of Object.entries(cells)) {
+        const v = literal(entries[key]);
+        if (c.input && c.fmt === "money" && typeof c.sol === "number" && c.sol && typeof v === "number" &&
+            Math.abs(v - c.sol) < 0.0101 && Math.abs(v - excelRound(v, 2)) < 1e-7) model[key] = v;
+      }
     const want = compute(model);
-    const result = {cells: {}, right: 0, total: 0};
-    for (const [ref, c] of Object.entries(variation.cells)) {
-      if (!c.input) continue;
+    const result = {cells: {}, right: 0, total: 0, rowLeft: !!question.delete && deleted !== question.delete.row};
+    for (const [key, c] of Object.entries(cells)) {
+      if (!c.input || c.sol === null) continue;
       result.total++;
-      const raw = String(entries[ref] ?? "").trim(), v = got.value(ref), target = want.value(ref);
+      const raw = String(entries[key] ?? "").trim(), v = got.value(key), target = want.value(key);
       const needsFormula = typeof c.sol === "string" && c.sol[0] === "=";
       let why = "";
       if (!raw) why = "empty";
       else if (v && v.error) why = v.error;
+      else if (typeof target === "string") why = same(v, target) ? "" : "value";
       else if (typeof v !== "number") why = "value";
       else if (!needsFormula && c.fmt === "money" && Math.abs(v - target) < 0.0101 && Math.abs(v - excelRound(v, 2)) > 1e-7) why = "unrounded";
-      else if (Math.abs(v - target) > tolerance(c.fmt)) why = "value";
-      else if (needsFormula && raw[0] !== "=") why = "typed";
-      result.cells[ref] = why;
+      else if (Math.abs(v - target) > tolerance(c.fmt, needsFormula, target)) why = "value";
+      if (!why && needsFormula && raw[0] !== "=") why = "typed";
+      result.cells[key] = why;
       if (!why) result.right++;
     }
     return result;
   }
 
-  const api = {parse, compute, shift, goalSeek, excelRound, literal, sheetCells, solutionCells, markSheet, splitRef, colName, colNumber};
+  const api = {parse, compute, shift, goalSeek, excelRound, literal, keyOf, layout, sheetCells, solutionCells, markSheet, splitRef, colName, colNumber};
   if (typeof window !== "undefined") window.SHEET = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

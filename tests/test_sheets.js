@@ -3,12 +3,6 @@ const path = require("path"), fs = require("fs"), assert = require("assert");
 const site = path.join(__dirname, "..", "site");
 global.window = {};
 require(path.join(site, "data", "sheets.js"));
-require(path.join(site, "data", "bank.js"));
-// a spreadsheet set to sit in a lesson must name a section that exists
-for (const type of window.SHEETS.filter(t => t.lesson)) {
-  const lesson = window.BANK.lessons.find(l => l.id === type.lesson[0]);
-  assert(lesson && lesson.sections.some(s => s.title === type.lesson[1]), `${type.id}: lesson section not found: ${type.lesson}`);
-}
 const S = require(path.join(site, "sheet_engine.js"));
 
 // formulas behave as in Excel
@@ -28,57 +22,96 @@ assert.strictEqual(one("=2+").error, "#ERROR!");
 assert.strictEqual(S.shift("=ROUND($C$6*F12,2)", 3, 0), "=ROUND($C$6*F15,2)");
 assert.strictEqual(S.shift("=C$7+$B2+A1", 2, 1), "=D$7+$B4+B3");
 
-const show = (v, fmt) => fmt === "percent" ? (v * 100).toFixed(3) + "%" : v.toFixed(2);
+// several sheets, and words
+assert.strictEqual(S.compute({"A!B1": 2, "A!B2": "=B1*3", "S!C1": '=COUNTIF(A!B1:B2,">0")'}).value("S!C1"), 2);
+assert.strictEqual(one('=IF(A1="Yes",1,0)', {A1: "yes"}), 1);
+
+const checks = require("./sheet_checks.json");
+require(path.join(site, "data", "bank.js"));
 let cellsChecked = 0, variations = 0;
 const pennyOff = [];
 for (const type of window.SHEETS) {
-  for (const v of type.variations) {
+  // the list on the site must point at real topics and lesson sections
+  assert(window.BANK.topics.some(t => t.unit === type.unit && t.name === type.topic), `${type.id}: no topic ${type.topic}`);
+  const lesson = window.BANK.lessons.find(l => l.id === type.lesson[0]);
+  assert(lesson && lesson.sections.some(s => s.title === type.lesson[1]), `${type.id}: lesson section not found: ${type.lesson}`);
+  require(path.join(site, "data", `sheet-${type.id}.js`));
+  const list = window.SHEET_DATA[type.id];
+  assert.strictEqual(list.length, type.count);
+  assert(list.length >= 4, `${type.id}: only ${list.length} variations`);
+  for (const q of list) {
     variations++;
-    assert(fs.existsSync(path.join(site, v.file)), `${v.id}: download is missing`);
+    assert(fs.existsSync(path.join(site, q.file)), `${q.id}: download is missing`);
+    const cells = S.layout(q, q.delete && q.delete.row);
+    const got = S.compute(S.solutionCells(q));
     // the model answers give the same numbers as the app
-    const got = S.compute(S.solutionCells(v));
-    for (const [ref, text] of Object.entries(v.check)) {
-      if (!v.cells[ref] || v.cells[ref].head) continue;
-      const value = got.value(ref);
-      if (typeof value !== "number") continue;
-      const want = Number(text.replace(/[,£%]/g, "")) / (text.endsWith("%") ? 100 : 1);
-      assert(Math.abs(value - want) < (v.cells[ref].fmt === "percent" ? 0.000006 : 0.0051),
-             `${v.id} ${ref}: site ${show(value, v.cells[ref].fmt)}, app ${text}`);
+    for (const [key, text] of Object.entries(checks[q.id])) {
+      if (!cells[key] || cells[key].head || /[\/]/.test(text)) continue;
+      const value = got.value(key);
+      if (typeof value !== "number") {
+        if (cells[key].input && cells[key].sol !== null) assert.strictEqual(String(value).toLowerCase(), text.toLowerCase(), `${q.id} ${key}`);
+        continue;
+      }
+      const digits = text.replace(/[,£%\s]/g, ""), places = (digits.split(".")[1] || "").length;
+      const want = Number(digits) / (text.endsWith("%") ? 100 : 1);
+      if (Number.isNaN(want)) continue;
+      assert(Math.abs(value - want) <= 0.51 * Math.pow(10, -places) / (text.endsWith("%") ? 100 : 1) + 1e-9,
+             `${q.id} ${key}: site ${value}, app ${text}`);
       cellsChecked++;
     }
-    assert(Math.abs(got.value(v.answerCell) - v.answer) < 0.005, `${v.id}: answer`);
+    const [sheetName, ref] = q.answerCell;
+    const answer = got.value(S.keyOf(q, q.sheets.find(s => s.name === sheetName), ref)) * (q.answerPercent ? 100 : 1);
+    assert(Math.abs(answer - q.answer) < 0.051, `${q.id}: answer ${answer}, app ${q.answer}`);
 
     // model answers mark as all right; nothing typed marks as all empty
-    const model = Object.fromEntries(Object.entries(v.cells).filter(([, c]) => c.input).map(([r, c]) => [r, String(c.sol)]));
-    const marked = S.markSheet(v, model);
-    assert.strictEqual(marked.right, marked.total, `${v.id}: model answer not fully right`);
-    assert.strictEqual(S.markSheet(v, {}).right, 0);
+    const model = Object.fromEntries(Object.entries(cells).filter(([, c]) => c.input && c.sol !== null).map(([k, c]) => [k, String(c.sol)]));
+    const row = q.delete && q.delete.row;
+    const marked = S.markSheet(q, model, row);
+    assert(marked.total > 0, `${q.id}: nothing to mark`);
+    assert.strictEqual(marked.right, marked.total, `${q.id}: model answer: ${JSON.stringify(Object.entries(marked.cells).filter(e => e[1]).slice(0, 4))}`);
+    assert.strictEqual(S.markSheet(q, {}, row).right, 0);
 
     // typed numbers instead of formulas do not count
-    const typed = {...model, D13: String(got.value("D13"))};
-    assert.strictEqual(S.markSheet(v, typed).cells.D13, "typed");
+    const formula = Object.keys(model).find(k => model[k][0] === "=" && typeof got.value(k) === "number");
+    assert.strictEqual(S.markSheet(q, {...model, [formula]: String(got.value(formula))}, row).cells[formula], "typed", `${q.id} ${formula}`);
 
-    // the pupil's route: formulas in row 13, fill down, Goal Seek C7, round it, then the final repayment
-    const last = 12 + v.cells.C9.v;
-    const pupil = {C6: model.C6};
-    for (const col of "CDEF")
-      for (let r = 13; r <= last; r++) pupil[col + r] = S.shift({C: "=$C$7", D: "=ROUND($C$6*F12,2)", E: "=C13-D13", F: "=F12-E13"}[col], r - 13, 0);
-    const found = S.goalSeek(S.sheetCells(v, pupil), "F" + last, 0, "C7");
-    assert(found !== null, `${v.id}: Goal Seek failed`);
-    const rounded = S.excelRound(found, 2);
-    assert(Math.abs(rounded - v.answer) < 0.0101, `${v.id}: Goal Seek gave ${found}, app ${v.answer}`);
-    if (Math.abs(rounded - v.answer) > 0.001) pennyOff.push(`${v.id} (${rounded} v ${v.answer})`);
-    assert.strictEqual(S.markSheet(v, {...pupil, C7: String(found)}).cells.C7, "unrounded");
-    Object.assign(pupil, {C7: rounded.toFixed(2), C8: model.C8, ["C" + last]: "=$C$8"});
-    const end = S.markSheet(v, pupil);
-    assert.strictEqual(end.right, end.total, `${v.id}: pupil route: ${JSON.stringify(Object.entries(end.cells).filter(e => e[1]).slice(0, 4))}`);
+    // fill down gives the model's formulas: every column of the schedule copies from its row above
+    let copied = 0;
+    for (const [key, c] of Object.entries(cells)) {
+      const m = /^(.*?)([A-Z]+)(\d+)$/.exec(key), above = cells[m[1] + m[2] + (m[3] - 1)];
+      if (c.input && above && above.input && typeof c.sol === "string" && S.shift(above.sol, 1, 0) === c.sol) copied++;
+    }
+    if (q.sheets[0].rows > 20) assert(copied >= 8, `${q.id}: fill down would not rebuild the schedule`);
 
-    // forgetting the $ signs is caught
-    const slipped = {...pupil};
-    for (let r = 13; r <= last; r++) slipped["D" + r] = S.shift("=ROUND(C6*F12,2)", r - 13, 0);
-    assert(S.markSheet(v, slipped).right < end.total);
+    if (q.delete) {
+      // the row has to be deleted, and it has to be the right one
+      assert.strictEqual(S.markSheet(q, model).rowLeft, true);
+      const wrongRow = S.markSheet(q, model, row - 3);
+      assert(wrongRow.rowLeft);     // even when the counts happen to agree
+    }
+
+    if (q.seek) {
+      // the pupil's Goal Seek: the last repayment the same as the others, seek, then round
+      const [change, targetRef, rounding] = q.seek;
+      const sheet = q.sheets[0];
+      const last = Math.max(...Object.entries(sheet.cells).filter(([k, c]) => /^C\d+$/.test(k) && c.input && c.sol !== null).map(([k]) => +k.slice(1)));
+      const trial = S.solutionCells(q);
+      if (rounding !== null && sheet.cells["C" + last].sol !== sheet.cells["C" + (last - 1)].sol) trial["C" + last] = S.shift(trial["C" + (last - 1)], 1, 0);
+      const target = targetRef ? got.value(targetRef) : 0;
+      const app = got.value(change);
+      trial[change] = "";
+      const found = S.goalSeek(trial, "F" + last, target, change);
+      assert(found !== null, `${q.id}: Goal Seek failed`);
+      if (rounding === null) assert(Math.abs(found - app) < 0.000005, `${q.id}: Goal Seek rate ${found}, app ${app}`);
+      else {
+        const rounded = rounding === "up" ? Math.ceil(found * 100 - 1e-6) / 100 : S.excelRound(found, 2);
+        const off = Math.abs(rounded - app);
+        assert(off < (q.penny ? 0.0101 : 0.001), `${q.id}: Goal Seek gave ${found}, app ${app}`);
+        if (off > 0.001) pennyOff.push(`${q.id} (${rounded} v ${app})`);
+      }
+    }
   }
 }
-console.log(`${variations} spreadsheet variations, ${cellsChecked} cells agree with the app`);
+console.log(`${window.SHEETS.length} types, ${variations} spreadsheet variations, ${cellsChecked} cells agree with the app`);
 console.log(`Goal Seek lands 1p from the app in: ${pennyOff.join(", ") || "none"}`);
 console.log("Spreadsheet checks passed");

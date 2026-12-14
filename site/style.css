@@ -304,3 +304,5 @@ table.xl{border-collapse:separate;border-spacing:0;font-size:14px;user-select:no
 table.xl{margin:0;width:auto}
 @media (max-width:600px){.xl th,.xl td{font-size:13px;padding:3px 5px}.xl thead th{min-width:76px!important}.xl td{white-space:normal}.xl td.xl-n{white-space:nowrap}}
 .xl-embed{min-width:0}.lesson article{min-width:0}
+.xl td.xl-span{white-space:normal;font-weight:700;text-align:left}.xl-tabs{margin-bottom:8px}.xl-tabs[hidden]{display:none}
+.xl thead th.xl-margin{min-width:24px!important}

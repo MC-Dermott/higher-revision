@@ -512,8 +512,8 @@
         workedExample(block, e, (x.predict || [])[k]);
       });
       for (const name of sims.filter(s => labNames.has(s))) window.SIMS[name](add(block, "div", {class: "card q"}));
-      for (const type of (window.SHEETS || []).filter(t => t.live && t.lesson && t.lesson[0] === lesson.id && t.lesson[1] === section.title))
-        window.sheetPage(add(block, "div", {class: "card q xl-embed"}), type, 1, {embed: true});
+      const sheets = (window.SHEETS || []).filter(t => t.lesson[0] === lesson.id && t.lesson[1] === section.title);
+      if (sheets.length) window.sheetsInLesson(block, sheets);
       if (x.keyIdea) add(block, "div", {class: "keyidea"}, `<div class="kicker">Remember</div>${esc(x.keyIdea)}`);
       if (x.why) add(block, "details", {class: "card q"}, `<summary>Why? ${esc(x.why[0])}</summary><p>${esc(x.why[1])}</p>`);
       if (section.warnings.length) {
@@ -627,10 +627,13 @@
         `<h3>${esc(l.name)}</h3><div class="bar"><i style="width:${100 * s.right / s.n}%"></i></div><div class="soft small">${s.right}/${s.n} right</div>`);
       a.addEventListener("click", e => { e.preventDefault(); runSet(l.name, esc(t.name), () => pick([l], 6), "#/topic/" + t.id); });
     }
-    for (const type of (window.SHEETS || []).filter(x => x.live && x.unit === t.unit && x.topic === t.name)) {
+    const sheets = (window.SHEETS || []).filter(x => x.unit === t.unit && x.topic === t.name);
+    if (sheets.length) {
       add(app, "h2", {}, "On a spreadsheet");
-      add(add(app, "div", {class: "grid"}), "a", {class: "card", href: "#/sheet/" + type.id, style: `--unit:${COLOURS[t.unit] || "var(--accent)"}`},
-        `<h3>${esc(type.title)}</h3><div class="soft small">Type formulas, fill down and Goal Seek. ${type.variations.length} questions.</div>`);
+      const cards = add(app, "div", {class: "grid"});
+      for (const type of sheets)
+        add(cards, "a", {class: "card", href: "#/sheet/" + type.id, style: `--unit:${COLOURS[t.unit] || "var(--accent)"}`},
+          `<h3>${esc(type.title)}</h3><div class="soft small">${type.count} questions</div>`);
     }
     const wanted = PP_ALIAS[t.name] || t.name;
     const key = [t.unit + "|" + wanted, ...Object.keys(B.pastPapers)].find(k => B.pastPapers[k] && k.split("|")[1] === wanted);
@@ -899,7 +902,11 @@
     const inLesson = page === "learn" && !!arg;
     document.body.classList.toggle("wide", inLesson || page === "sheet");
     if (!inLesson) document.body.classList.remove("teaching");
-    (pages[page] || home)();
+    // "#/topic/<id>/s2" or "#/gym/<id>/s2" (from the search box) goes straight to one skill
+    const skill = /^s(\d+)$/.exec(sub || ""), found = skill && B.topics.find(t => t.id === arg), level = found && found.levels[+skill[1]];
+    if (level && page === "topic") runSet(level.name, esc(found.name), () => pick([level], 6), "#/topic/" + found.id);
+    else if (level && page === "gym") drill(found, level.name, [level]);
+    else (pages[page] || home)();
     const here = page === "topic" || page === "sheet" ? "practice" : page;
     document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#/" + here));
     tally();

@@ -9,12 +9,13 @@ Static site: open `site/index.html` or serve `site/`. **Published at https://mc-
     ~/Documents/Projects/Maths/N5apps/venv/bin/python export_bank.py
     node tests/test_site.js
 
-## Spreadsheet questions (pilot)
-`export_sheets.py` (run like `export_bank.py`) writes `site/data/sheets.js` and blank workbooks in `site/sheets/`. The page is
-`site/sheet_ui.js` (`#/sheet/<type>`; linked from the topic's Practice page and shown inside the lesson section named in `TYPES`, only once the id is in `LIVE` in `export_sheets.py`); formulas, fill down, Goal Seek and marking are in
-`site/sheet_engine.js`. `tests/test_sheets.js` checks every variation against the app's numbers. So far: Loan Schedules level
-repayment only. To add a type, add it to `TYPES` in `export_sheets.py` and run the tests; the marking treats a yellow money cell
-typed as a number as right within 1p (Goal Seek on a penny-rounded schedule can differ from the app's annuity answer by 1p).
+## Spreadsheet questions
+All 20 of the app's Higher spreadsheet question types can be worked on the site, in their lesson section and on the topic's
+Practice page. `export_sheets.py` (run like `export_bank.py`) writes `site/data/sheets.js` (the list), `site/data/sheet-<id>.js`
+(loaded when opened), blank workbooks in `site/sheets/` and `tests/sheet_checks.json` (the app's numbers). The grid is
+`site/sheet_ui.js`; formulas, fill down, Goal Seek and marking are `site/sheet_engine.js`. To add a type, add a line to `TYPES`
+in `export_sheets.py` and run the tests, which check every cell against the app. `penny` types accept a repayment 1p either side
+(Goal Seek on a penny-rounded schedule can differ from the app's annuity answer). Charts are not asked for or drawn.
 
 ## What is in it
 - Units, in order: **Finance, Planning, Modelling, Statistics**, then **Project** (lessons and a self-check quiz) and the **Skills Gym**.
