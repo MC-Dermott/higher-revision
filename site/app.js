@@ -635,20 +635,29 @@
     return t.levels.filter(l => !skills.length || skills.includes(l.name));
   });
 
-  function gaps() {
-    app.innerHTML = `<h1>Gap Buster</h1><p class="soft">These are mistakes people often make. Read the tip. Then try some questions.</p>`;
-    for (const u of UNITS) {
-      add(app, "h2", {}, u);
-      for (const g of GAPS.filter(x => x.unit === u)) {
-        const levels = gapLevels(g), s = stats(levels.flatMap(l => l.questions));
-        const card = add(app, "div", {class: "card q"});
-        add(card, "h3", {}, esc(g.title));
-        add(card, "p", {}, esc(g.tip));
-        const row = add(card, "div", {class: "row"});
-        button(row, "Bust this gap", () => runSet(g.title, `<strong>Tip:</strong> ${esc(g.tip)}`, () => pick(levels, 6), "#/gaps"), "primary");
-        add(row, "span", {class: "soft small"}, `${esc(g.cite)} · ${s.right} right so far`);
-      }
+  /* "#/gaps" lists the units; "#/gaps/<unit>" lists the gaps in that unit. */
+  function gaps(unit) {
+    const inUnit = u => GAPS.filter(x => x.unit === u);
+    if (!UNITS.includes(unit) || !inUnit(unit).length) {
+      app.innerHTML = `<h1>Gap Buster</h1><p class="soft">These are mistakes people often make. Choose a unit.</p>`;
+      const list = add(app, "div", {class: "sections"});
+      for (const u of UNITS.filter(u => inUnit(u).length))
+        add(list, "a", {class: "card secbtn", href: "#/gaps/" + u, style: `--unit:${COLOURS[u] || "var(--accent)"}`},
+          `<strong>${esc(u)}</strong><i>${inUnit(u).length} gaps →</i>`);
+      return;
     }
+    app.innerHTML = `<p class="crumb"><a href="#/gaps">Gap Buster</a> / ${esc(unit)}</p><h1>${esc(unit)} gaps</h1>` +
+      `<p class="soft">Read the tip. Then try some questions.</p>`;
+    for (const g of inUnit(unit)) {
+      const levels = gapLevels(g), s = stats(levels.flatMap(l => l.questions));
+      const card = add(app, "div", {class: "card q"});
+      add(card, "h3", {}, esc(g.title));
+      add(card, "p", {}, esc(g.tip));
+      const row = add(card, "div", {class: "row"});
+      button(row, "Bust this gap", () => runSet(g.title, `<strong>Tip:</strong> ${esc(g.tip)}`, () => pick(levels, 6), "#/gaps/" + unit), "primary");
+      add(row, "span", {class: "soft small"}, `${esc(g.cite)} · ${s.right} right so far`);
+    }
+    add(add(app, "div", {class: "row foot"}), "a", {class: "btn", href: "#/gaps"}, "← All units");
   }
 
   // ---------------------------------------------------------------- timed test
@@ -872,7 +881,7 @@
     stopClock(); test = null;
     if (window.speechSynthesis) speechSynthesis.cancel();
     const [page = "", arg, sub] = location.hash.replace(/^#\/?/, "").split("/");
-    const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps, test: testSetup, gym, results};
+    const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps: () => gaps(arg), test: testSetup, gym, results};
     const inLesson = page === "learn" && !!arg;
     document.body.classList.toggle("wide", inLesson);
     if (!inLesson) document.body.classList.remove("teaching");
