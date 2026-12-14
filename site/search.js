@@ -73,7 +73,7 @@
   }
 
   const PAGES = {learn: "lessons how to notes examples", practice: "questions topics", gaps: "common errors mistakes",
-    test: "timed exam mock", gym: "non calculator number skills mental", scaffolds: "lattice bus stop chimney sums multiply divide rounding",
+    test: "timed exam mock", exams: "past papers sqa exam year marking scheme mark it yourself", gym: "non calculator number skills mental", scaffolds: "lattice bus stop chimney sums multiply divide rounding",
     results: "progress score marks", assessments: "unit assessment practice paper"};
   for (const a of document.querySelectorAll("#nav a")) {
     const key = (a.getAttribute("href") || "").replace(/^#\/?/, "");

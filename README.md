@@ -139,3 +139,11 @@ Redeploy after any change to `site/live` or `worker/`: `./build_worker.sh && npx
 - Readings fall between marks, so these answers have a tolerance of half a small gap on the scale being read (`"tol"` on the part or scaffold step in `bank.js`; `ToleranceAnswer` in the app). `check.js` accepts anything within the tolerance, and the wrong-answer message shows the accepted range. Ordinary answers are marked as before.
 - The Skill Gym asks one question at a time, so it skips the two-part "Safe or Not?" level; that level appears in the live tools (5-a-day, Set a question).
 - The Comparing Data Sets lesson now has the stem and leaf section (worksheet Section 8); its plain-English notes are in `plain_lessons_2.js`. Re-exporting the bank also picked up two N5apps fixes made since the last export.
+
+## Past papers (site page "Past Papers", `#/exams`)
+Pupils pick a whole paper or questions by topic, answer on paper, then mark themselves. Code: `site/exams.js` (the same file in the N5
+and Higher sites). Data: `site/data/papers.js` and pictures in `site/papers/` (SQA questions and marking instructions, © SQA).
+Check with `node tests/test_exams.js`.
+Higher shows the SQA marking instructions and the pupil picks a mark for each part.
+New year: add it to `.pipeline-tools/haom_pp_booklet/pp_data.py` (and `data_links.json`), run `papers/export_images.py` (N5apps venv
+python), check the part letters it prints (fix any in its `NAMES`), then run the test.

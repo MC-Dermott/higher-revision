@@ -566,6 +566,7 @@
         <a class="card" href="#/practice"><h3>Practice</h3><p class="soft">Try questions. Get help if you are stuck.</p></a>
         <a class="card" href="#/gaps"><h3>Gap Buster</h3><p class="soft">Fix the mistakes people often make in the exam.</p></a>
         <a class="card" href="#/test"><h3>Test</h3><p class="soft">Timed, no help, marked at the end with what to revise.</p></a>
+        <a class="card" href="#/exams"><h3>Past Papers</h3><p class="soft">Real exam questions, by year or topic. Mark them yourself.</p></a>
         <a class="card" href="#/gym"><h3>Skills Gym</h3><p class="soft">Quick practice with spreadsheet formulas and R code.</p></a>
       </div>
       <p class="soft small" style="margin-top:24px">Your work is saved on this device only. Nothing is sent away.</p>`;
@@ -881,10 +882,12 @@
       add(app, "table", {}, `<thead><tr><th>Date</th><th>Score</th></tr></thead><tbody>` +
         store.tests.slice().reverse().map(x => `<tr><td>${esc(x.when)}</td><td>${x.score}/${x.total}</td></tr>`).join("") + "</tbody>");
     }
+    window.EXAMS.history(app);
     add(app, "h2", {}, "Start again");
     const clear = button(app, "Clear all my answers", () => {
       if (!clear.dataset.sure) { clear.dataset.sure = "1"; clear.textContent = "Tap again to delete everything"; return; }
       try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+      window.EXAMS.clear();
       store = {done: {}, flags: {}, tests: [], best: {}};
       tally(); results();
     });
@@ -898,7 +901,7 @@
     const pages = {"": home, learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps: () => gaps(arg), sheet: () => {
       const type = (window.SHEETS || []).find(x => x.id === arg);
       return type ? window.sheetPage(app, type, sub) : practice();
-    }, test: testSetup, gym, results};
+    }, test: testSetup, exams: () => window.EXAMS.page(app, arg, sub), gym, results};
     const inLesson = page === "learn" && !!arg;
     document.body.classList.toggle("wide", inLesson || page === "sheet");
     if (!inLesson) document.body.classList.remove("teaching");
