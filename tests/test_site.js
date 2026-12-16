@@ -201,6 +201,26 @@ for (const u of global.window.OUTCOMES_PAGE.resolve(BANK)) for (const t of u.top
 }
 console.log(`${outcomeCount} learning outcomes checked`);
 
+// never-miss topics (site/never_miss.js): every topic id and skill must exist and give questions; badges must name real lessons
+require(path.join(site, "never_miss.js"));
+const NMI = global.window.NEVER_MISS.items, EXAM = global.window.EXAM_FREQ;
+check(NMI.length >= 5, `never-miss: only ${NMI.length} topics`);
+for (const item of NMI) {
+  let count = 0;
+  for (const [id, skills] of item.from) {
+    const t = BANK.topics.find(x => x.id === id);
+    check(t, `never-miss "${item.name}": no topic ${id}`);
+    if (!t) continue;
+    for (const sk of skills) check(t.levels.some(l => l.name === sk), `never-miss "${item.name}": no skill "${sk}" in ${id}`);
+    count += t.levels.filter(l => !l.noncalc && (!skills.length || skills.includes(l.name))).flatMap(l => l.questions).length;
+  }
+  check(count >= 10, `never-miss "${item.name}": only ${count} questions`);
+}
+for (const [id, names] of Object.entries(EXAM.lessons)) {
+  check(BANK.lessons.some(l => l.id === id), `exam badge: no lesson ${id}`);
+  for (const n of names) check(EXAM.topics[n], `exam badge: no exam topic ${n}`);
+}
+
 if (fails.length) {
   console.log(`${fails.length} FAILURES`);
   console.log(fails.slice(0, 40).join("\n"));

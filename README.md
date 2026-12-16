@@ -9,6 +9,13 @@ Static site: open `site/index.html` or serve `site/`. **Published at https://mc-
     ~/Documents/Projects/Maths/N5apps/venv/bin/python export_bank.py
     node tests/test_site.js
 
+## Never-miss topics (Practice, Test, lessons, planner)
+`site/never_miss.js` lists the exam topics that came up in every Higher exam since 2022, with the marks each is worth a year and
+which site skills cover it. It is made by `python3 build_never_miss.py` from the past paper tags in
+`.pipeline-tools/haom_pp_booklet/pp_data.py` and the marks in `site/data/papers.js` (run it after adding a new year; it stops if
+the list of every-year topics has changed, so edit `MAP`). It feeds the "Never miss only" filter on Practice, the never-miss
+option on Test, the "In the exam" badge on lesson front pages and extra planner sessions.
+
 ## Spreadsheet questions
 All 20 of the app's Higher spreadsheet question types can be worked on the site, in their lesson section and on the topic's
 Practice page. `export_sheets.py` (run like `export_bank.py`) writes `site/data/sheets.js` (the list), `site/data/sheet-<id>.js`

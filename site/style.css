@@ -269,6 +269,14 @@ figure .drawing{font-size:17px}figure .drawing .hi{font-size:20px}
 .readvalues label{font-weight:700}.readvalues input.bad{border-color:var(--bad);background:var(--bad-bg)}
 .chips .chip.lowhalf{background:var(--tint)}.chips .chip.uphalf{background:var(--warn-bg)}.chips .chip.lowhalf.med,.chips .chip.uphalf.med{border-color:var(--accent);outline:2px solid var(--accent)}
 
+/* Never miss: lesson "in the exam" badge and topic card pill */
+.examfreq{margin:12px 0;max-width:640px}
+.examfreq .examline{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0}
+.examfreq .years{display:flex;gap:4px}
+.examfreq .yr{min-width:30px;text-align:center;padding:4px 0;border-radius:6px;font-size:12px;font-weight:700;border:2px solid var(--line);color:var(--soft)}
+.examfreq .yr.in{background:var(--tint);border-color:var(--accent);color:inherit}
+.nm{margin-top:6px}.nm .pill{background:var(--warn-bg);color:var(--warn)}
+
 /* PERT and Gantt labs */
 .net{margin:8px 0}.netstage{position:relative}.netlines{position:absolute;left:0;top:0;color:var(--soft);stroke:currentColor;stroke-width:1.6;fill:none}
 .netnode{position:absolute;box-sizing:border-box;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:5px 6px;font-size:15px;line-height:1.2}

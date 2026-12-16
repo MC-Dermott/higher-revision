@@ -435,6 +435,36 @@
     fill();
   }
 
+  /* "Never miss" topics: came up in every exam since 2022 (site/never_miss.js, made from the past papers). */
+  const NM = (window.NEVER_MISS || {items: []}).items;
+  const nmLevels = (item, units) => item.from.flatMap(([id, skills]) => {
+    const t = COURSE.find(x => x.id === id);
+    return t && (!units || units.has(t.unit)) ? t.levels.filter(l => !l.noncalc && (!skills.length || skills.includes(l.name))) : [];
+  });
+  /* Topics in a random order, the ones worth more marks tending to come first. */
+  const nmOrder = units => NM.filter(i => nmLevels(i, units).length)
+    .map(i => ({i, k: -Math.log(Math.random()) / i.marksPerYear})).sort((a, b) => a.k - b.k).map(x => x.i);
+  const neverMissIds = () => new Set(NM.flatMap(i => i.from.map(([id]) => id)));
+
+  /* "In the exam" badge for a lesson: how often its topic came up in the exams since 2022 (site/never_miss.js). */
+  function examBadge(lessonId) {
+    const E = window.EXAM_FREQ;
+    const names = E && E.lessons[lessonId];
+    if (!names) return "";
+    const n = E.years.length;
+    const lines = names.map(name => {
+      const t = E.topics[name];
+      const marks = t.marksPerYear >= 1 ? `About ${Math.round(t.marksPerYear)} mark${Math.round(t.marksPerYear) > 1 ? "s" : ""} a year.` : "Only a few marks.";
+      const how = t.sittings === n ? `<strong>Came up in all ${n} exams</strong> since ${E.years[0]}.`
+        : `Came up in <strong>${t.sittings} of ${n}</strong> exams since ${E.years[0]}.`;
+      const tip = t.sittings === n ? "Learn this one well." : t.sittings >= n - 1 ? "It nearly always comes up." : "It does not come up every year, but it can.";
+      const grid = E.years.map(y => `<span class="yr ${t.years.includes(y) ? "in" : ""}" title="${y}${t.years.includes(y) ? ": came up" : ": did not come up"}">${String(y).slice(2)}</span>`).join("");
+      return `<div class="examline"><div>${names.length > 1 ? `<b>${esc(name)}</b><br>` : ""}${how} ${marks} ${tip}</div>
+        <div class="years" aria-label="Years it came up">${grid}</div></div>`;
+    }).join("");
+    return `<div class="card examfreq"><div class="kicker">In the exam</div>${lines}<p class="soft small">Based on the ${n} Higher Applications exams from ${E.years[0]} to ${E.years[n - 1]}.</p></div>`;
+  }
+
   function lessonPage(id, number) {
     const lesson = B.lessons.find(x => x.id === id);
     if (!lesson) return learn();
@@ -461,6 +491,8 @@
         (extra.summary ? `<p class="lead">${esc(extra.summary)}</p>` : "") +
         (extra.realWorld ? `<div class="card realworld"><div class="kicker">When would I use this?</div>${esc(extra.realWorld)}</div>` : "") +
         `<p class="row"><span class="pill">${n} section${n > 1 ? "s" : ""}</span>${lesson.worksheet ? '<span class="pill">Same as your class sheet</span>' : ""}</p>`);
+      const badge = examBadge(lesson.id);
+      if (badge) words.insertAdjacentHTML("beforeend", badge);
       const actions = add(words, "div", {class: "row"});
       add(actions, "a", {class: "btn primary", href: href(1)}, "Start the lesson →");
       button(actions, "Teach this lesson", () => { document.body.classList.add("teaching"); location.hash = href(1); });
@@ -546,13 +578,13 @@
   }
 
   // ---------------------------------------------------------------- pages
-  function topicCards(parent, topics, href) {
+  function topicCards(parent, topics, href, extra = () => "") {
     const grid = add(parent, "div", {class: "grid"});
     for (const t of topics) {
       const s = stats(allOf(t));
       add(grid, "a", {class: "card", href: href(t), style: `--unit:${COLOURS[t.unit] || "var(--accent)"}`},
         `<h3>${esc(t.name)}</h3><div class="soft small">${t.levels.length} skill${t.levels.length > 1 ? "s" : ""}</div>
-         <div class="bar"><i style="width:${100 * s.right / s.n}%"></i></div><div class="soft small">${s.right}/${s.n} right</div>`);
+         <div class="bar"><i style="width:${100 * s.right / s.n}%"></i></div><div class="soft small">${s.right}/${s.n} right</div>${extra(t)}`);
     }
   }
 
@@ -572,6 +604,7 @@
       <p class="soft small" style="margin-top:24px">Your work is saved on this device only. Nothing is sent away.</p>`;
   }
 
+  const practiceFilter = {never: false};   // kept while the pupil moves between topics
   function practice() {
     app.innerHTML = `<h1>Practice</h1>`;
     const row = add(app, "div", {class: "row"});
@@ -591,10 +624,26 @@
     button(row2, `Flagged (${flagged.length})`, () => runSet("Flagged", "",
       () => flagged.map(id => BYID[id].q), "#/practice")).disabled = !flagged.length;
 
-    for (const u of UNITS) {
-      add(app, "h2", {}, u);
-      topicCards(app, COURSE.filter(t => t.unit === u), t => "#/topic/" + t.id);
-    }
+    const nmOf = {};
+    for (const item of NM) for (const [id] of item.from) (nmOf[id] = nmOf[id] || []).push(item.name);
+    const filters = add(app, "div", {class: "row", style: "margin-top:8px"}), grid = add(app, "div");
+    const draw = () => {
+      filters.innerHTML = "";
+      if (NM.length) {
+        const nb = button(filters, "⭐ Never miss only", () => { practiceFilter.never = !practiceFilter.never; draw(); }, practiceFilter.never ? "primary" : "");
+        nb.setAttribute("aria-pressed", practiceFilter.never);
+        nb.title = `Topics that came up in every Higher exam since ${window.NEVER_MISS.first}`;
+      }
+      grid.innerHTML = "";
+      if (practiceFilter.never) add(grid, "p", {class: "soft"}, `These topics came up in <strong>every</strong> Higher exam since ${window.NEVER_MISS.first} (${window.NEVER_MISS.years} exams). Learn these first.`);
+      for (const u of UNITS) {
+        const list = COURSE.filter(t => t.unit === u && (!practiceFilter.never || nmOf[t.id]));
+        if (!list.length) continue;
+        add(grid, "h2", {}, u);
+        topicCards(grid, list, t => "#/topic/" + t.id, t => nmOf[t.id] ? `<div class="small nm"><span class="pill">⭐ Never miss</span> ${esc(nmOf[t.id].join(", "))}</div>` : "");
+      }
+    };
+    draw();
 
     // past paper skills with no generated questions yet
     const covered = new Set(B.topics.map(t => PP_ALIAS[t.name] || t.name));
@@ -675,6 +724,7 @@
   let clock = null, test = null;
   const stopClock = () => { clearInterval(clock); clock = null; };
 
+  const testMode = {nm: false};
   function testSetup() {
     app.innerHTML = `<h1>Timed test</h1><p class="soft">There is no help. You get your marks at the end. Each part is worth 1 point.</p>`;
     const chosen = new Set(UNITS);
@@ -692,20 +742,33 @@
         warn.textContent = "";
       });
     }
+    if (NM.length) {
+      add(app, "h2", {}, "Never miss");
+      const nmLabel = add(app, "label", {class: "btn tick" + (testMode.nm ? " on" : "")});
+      const nmBox = add(nmLabel, "input", {type: "checkbox"});
+      nmLabel.append(" ⭐ Never-miss topics only");
+      nmBox.checked = testMode.nm;
+      nmBox.addEventListener("change", () => { testMode.nm = nmBox.checked; nmLabel.classList.toggle("on", nmBox.checked); warn.textContent = ""; });
+      add(app, "p", {class: "soft"}, `Only the topics from the units you ticked that came up in every exam since ${window.NEVER_MISS.first}. The topics that earn the most marks come up most often.`);
+    }
     add(app, "h2", {}, "Length");
     const row2 = add(app, "div", {class: "row"});
     const warn = add(app, "p", {class: "soft"});
     for (const [label, n, mins] of [["Short: 10 questions, 20 minutes", 10, 20], ["Full: 20 questions, 45 minutes", 20, 45]]) {
       button(row2, label, () => {
         if (!chosen.size) { warn.textContent = "Choose at least one unit."; return; }
-        startTest(COURSE.filter(t => chosen.has(t.unit)), n, mins);
+        if (!testMode.nm) return startTest(COURSE.filter(t => chosen.has(t.unit)), n, mins);
+        const topics = NM.map(i => ({levels: nmLevels(i, chosen)}));
+        if (!topics.some(t => t.levels.length)) { warn.textContent = "None of the ticked units has never-miss topics."; return; }
+        let order = [];          // one question per topic first, then go round again
+        while (order.length < n) order = order.concat(nmOrder(chosen).map(i => topics[NM.indexOf(i)]));
+        startTest(order.slice(), n, mins, order);
       }, "primary");
     }
   }
 
   /* One question per topic where possible, from exam-style skills or the harder half of the skills. */
-  function startTest(topics, n, mins) {
-    let order = [];
+  function startTest(topics, n, mins, order = []) {
     while (order.length < n) order = order.concat(shuffle(topics));
     const used = new Set(), questions = [];
     for (const t of order) {
@@ -923,9 +986,10 @@
 
   /* The planner: from today to the exam, a session on each study day. Topics with skills not yet ticked come up more often. */
     function planWeights(units) {
+    const nm = neverMissIds();
     return COURSE.filter(t => units.includes(t.unit)).map(t => {
       const ls = reviseLevels(t), left = ls.filter(l => checkOf(t, l) < 2).length / ls.length;
-      return {t, w: Math.max(0.15, left * 3), weak: ls.filter(l => checkOf(t, l) < 2)};
+      return {t, w: Math.max(0.15, left * 3) + (nm.has(t.id) ? 0.6 : 0), weak: ls.filter(l => checkOf(t, l) < 2)};
     });
   }
 
@@ -978,7 +1042,7 @@
     });
     add(form, "p", {}, `<label>Minutes a session <select id="rv-mins">${[20, 30, 45, 60].map(m => `<option value="${m}"${m === p.mins ? " selected" : ""}>${m}</option>`).join("")}</select></label>`);
     const warn = add(form, "p", {class: "soft"});
-    add(form, "p", {class: "soft small"}, "Topics with skills you have not ticked in the checklist come up more often.");
+    add(form, "p", {class: "soft small"}, "Topics with skills you have not ticked in the checklist come up more often, and never-miss topics get extra sessions.");
     button(form, p.plan ? "Make my plan again" : "Make my plan", () => {
       p.exam = examInput.value; p.mins = +form.querySelector("#rv-mins").value;
       if (!p.exam || parseDay(p.exam) <= parseDay(dayKey(new Date()))) { warn.textContent = "Choose an exam date after today."; return; }
