@@ -346,4 +346,4 @@ details.more{margin:10px 0}details.more>summary{cursor:pointer;color:var(--soft)
 .lo-rate .r.on{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
 .lo-rate .a.on{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
 .lo-rate .g.on{background:var(--good-bg);border-color:var(--good);color:var(--good)}
-@media print{header,.lo-tabs,.lo-print{display:none}}
+@media print{header,.rv-tabs,.lo-tabs,.lo-print{display:none}}

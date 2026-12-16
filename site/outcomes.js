@@ -1,5 +1,5 @@
 /* The "Outcomes" page: every learning outcome, linked to its lesson sections, practice question types and past paper
-   questions, with the pupil's own red / amber / green rating (kept in this browser). app.js routes "#/outcomes/<unit>". */
+   questions, with the pupil's own red / amber / green rating (kept in this browser). app.js shows it on the Revise tab, "#/revise/outcomes/<unit>". */
 (function () {
   "use strict";
   const KEY = "haom-outcomes-v1";
@@ -47,11 +47,11 @@
     const shown = all.filter(u => !unit || u.unit === unit);
     const flat = u => u.topics.flatMap(t => t.outcomes);
     app.innerHTML = "";
-    add(app, "h1", {}, "Learning outcomes");
+    add(app, "h2", {}, "Learning outcomes");
     add(app, "p", {class: "soft"}, "These are the things you should be able to do. Rate each one. Then work on your red and amber ones.");
     const tabs = add(app, "div", {class: "row lo-tabs"});
-    add(tabs, "a", {class: "btn" + (unit ? "" : " on"), href: "#/outcomes"}, "Whole course");
-    for (const u of all) add(tabs, "a", {class: "btn" + (u.unit === unit ? " on" : ""), href: "#/outcomes/" + u.unit}, u.unit);
+    add(tabs, "a", {class: "btn" + (unit ? "" : " on"), href: "#/revise/outcomes"}, "Whole course");
+    for (const u of all) add(tabs, "a", {class: "btn" + (u.unit === unit ? " on" : ""), href: "#/revise/outcomes/" + u.unit}, u.unit);
     const count = add(app, "p", {class: "pill"});
     const tally = () => {
       const texts = shown.flatMap(flat).map(o => o.text), n = v => texts.filter(t => ratings[t] === v).length;

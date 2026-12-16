@@ -864,6 +864,176 @@
   }
 
   // ---------------------------------------------------------------- results
+  // ---------------------------------------------------------------- revise: checklist and planner
+  const RATINGS = [["Not yet", "✗"], ["Nearly", "~"], ["Got it", "✓"]];
+  const checkKey = (t, l) => t.id + "|" + l.name;
+  const checkOf = (t, l) => (store.check || {})[checkKey(t, l)] || 0;
+  const reviseLevels = t => t.levels.filter(l => !l.noncalc);
+  const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const parseDay = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const nice = d => `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${d.toLocaleString("en-GB", {month: "short"})}`;
+
+  function revise(sub, arg) {
+    app.innerHTML = `<h1>Revise</h1>`;
+    const tabs = add(app, "p", {class: "row rv-tabs"});
+    for (const [id, label] of [["", "📅 Revision planner"], ["checklist", "✅ Revision checklist"], ["outcomes", "🎯 Learning outcomes"]])
+      add(tabs, "a", {class: "btn" + ((sub || "") === id ? " primary" : ""), href: "#/revise" + (id ? "/" + id : "")}, label);
+    add(tabs, "a", {class: "btn", href: "#/exams"}, "📄 Past papers");
+    if (sub === "checklist") checklist();
+    else if (sub === "outcomes") window.OUTCOMES_PAGE.page(add(app, "div"), arg);
+    else planner();
+  }
+
+  /* A tick list of every skill. Pupils rate themselves; the results from Practice are shown beside it. */
+  function checklist() {
+    store.check = store.check || {};
+    const all = COURSE.flatMap(t => reviseLevels(t).map(l => ({t, l})));
+    const total = all.length, got = all.filter(({t, l}) => checkOf(t, l) === 2).length;
+    add(app, "p", {class: "soft"}, "Rate each skill: ✗ Not yet, ~ Nearly, ✓ Got it. The planner gives the topics you have not got yet more sessions.");
+    const sum = add(app, "div", {class: "card"});
+    const summary = () => { sum.innerHTML = `<h3>${all.filter(({t, l}) => checkOf(t, l) === 2).length} of ${total} skills ticked</h3>
+      <div class="bar"><i style="width:${100 * all.filter(({t, l}) => checkOf(t, l) === 2).length / total}%"></i></div>`; };
+    summary();
+    for (const u of UNITS) {
+      add(app, "h2", {}, u);
+      for (const t of COURSE.filter(x => x.unit === u)) {
+        const levels = reviseLevels(t);
+        const box = add(app, "details", {class: "card", style: `--unit:${COLOURS[u]}`});
+        const head = add(box, "summary", {});
+        const count = () => `${levels.filter(l => checkOf(t, l) === 2).length}/${levels.length} got it`;
+        const label = add(head, "strong", {}, esc(t.name));
+        const note = add(head, "span", {class: "soft small", style: "margin-left:10px"}, count());
+        for (const l of levels) {
+          const s = stats(l.questions), row = add(box, "div", {class: "row", style: "align-items:center;margin:6px 0"});
+          add(row, "span", {style: "flex:1 1 220px"}, esc(l.name) + (s.tried ? ` <span class="soft small">· ${s.right}/${s.tried} right in practice</span>` : ""));
+          const seg = add(row, "span", {class: "row"});
+          const draw = () => {
+            seg.innerHTML = "";
+            RATINGS.forEach(([name, mark], v) => button(seg, `${mark} ${name}`, () => {
+              store.check[checkKey(t, l)] = v; save(); draw(); note.textContent = count(); summary();
+            }, checkOf(t, l) === v ? "on" : "").setAttribute("aria-pressed", checkOf(t, l) === v));
+          };
+          draw();
+        }
+        add(box, "p", {}, `<a class="btn" href="#/topic/${t.id}">Practise ${esc(t.name)}</a> ` + (lessonLink(t.levels[0].name, t.id) ? `<a class="btn" href="${lessonLink(t.levels[0].name, t.id).replace(/\/\d+$/, "")}">Read the lesson</a>` : ""));
+      }
+    }
+  }
+
+  /* The planner: from today to the exam, a session on each study day. Topics with skills not yet ticked come up more often. */
+    function planWeights(units) {
+    return COURSE.filter(t => units.includes(t.unit)).map(t => {
+      const ls = reviseLevels(t), left = ls.filter(l => checkOf(t, l) < 2).length / ls.length;
+      return {t, w: Math.max(0.15, left * 3), weak: ls.filter(l => checkOf(t, l) < 2)};
+    });
+  }
+
+  function makePlan(p) {
+    const today = parseDay(dayKey(new Date())), exam = parseDay(p.exam), days = [];
+    for (let d = new Date(today); d < exam; d.setDate(d.getDate() + 1))
+      if (p.days.includes(d.getDay())) days.push(new Date(d));
+    const items = planWeights(p.units);
+    const credit = new Map(items.map(x => [x.t.id, 0])), visits = new Map(), plan = [];
+    let last = null;
+    days.forEach((d, i) => {
+      const left = days.length - i;
+      let session;
+      if (left === 1 || (left === 2 && days.length > 3)) session = left === 1 ? {kind: "last"} : {kind: "test", full: true};
+      else if (i > 0 && i % 6 === 5) session = {kind: "test", full: false};
+      if (!session) {
+        const total = items.reduce((a, x) => a + x.w, 0);
+        items.forEach(x => credit.set(x.t.id, credit.get(x.t.id) + x.w));
+        const pick1 = [...items].sort((a, b) => credit.get(b.t.id) - credit.get(a.t.id)).find(x => x.t.id !== last) || items[0];
+        credit.set(pick1.t.id, credit.get(pick1.t.id) - total);
+        const n = visits.get(pick1.t.id) || 0;
+        visits.set(pick1.t.id, n + 1);
+        last = pick1.t.id;
+        session = {kind: "topic", id: pick1.t.id, n};
+      }
+      plan.push({date: dayKey(d), ...session});
+    });
+    return plan;
+  }
+
+  function planner() {
+    const p = store.plan || (store.plan = {exam: "", days: [1, 2, 3, 4, 5], mins: 30, units: [...UNITS], done: {}});
+    const form = add(app, "div", {class: "card"});
+    add(form, "h3", {}, "Make a plan");
+    const examInput = add(form, "p", {}, `<label>Exam date <input type="date" id="rv-exam"></label>`).querySelector("input");
+    examInput.value = p.exam; examInput.min = dayKey(new Date());
+    add(form, "p", {class: "soft", style: "margin-bottom:4px"}, "Days you can revise:");
+    const dayRow = add(form, "div", {class: "row"});
+    [1, 2, 3, 4, 5, 6, 0].forEach(d => {
+      const lab = add(dayRow, "label", {class: "btn tick" + (p.days.includes(d) ? " on" : "")}), box = add(lab, "input", {type: "checkbox"});
+      lab.append(" " + DAY_NAMES[d]); box.checked = p.days.includes(d);
+      box.addEventListener("change", () => { p.days = box.checked ? [...new Set([...p.days, d])] : p.days.filter(x => x !== d); lab.classList.toggle("on", box.checked); });
+    });
+    add(form, "p", {class: "soft", style: "margin-bottom:4px"}, "Units to revise:");
+    const unitRow = add(form, "div", {class: "row"});
+    UNITS.forEach(u => {
+      const lab = add(unitRow, "label", {class: "btn tick" + (p.units.includes(u) ? " on" : "")}), box = add(lab, "input", {type: "checkbox"});
+      lab.append(" " + u); box.checked = p.units.includes(u);
+      box.addEventListener("change", () => { p.units = box.checked ? [...new Set([...p.units, u])] : p.units.filter(x => x !== u); lab.classList.toggle("on", box.checked); });
+    });
+    add(form, "p", {}, `<label>Minutes a session <select id="rv-mins">${[20, 30, 45, 60].map(m => `<option value="${m}"${m === p.mins ? " selected" : ""}>${m}</option>`).join("")}</select></label>`);
+    const warn = add(form, "p", {class: "soft"});
+    add(form, "p", {class: "soft small"}, "Topics with skills you have not ticked in the checklist come up more often.");
+    button(form, p.plan ? "Make my plan again" : "Make my plan", () => {
+      p.exam = examInput.value; p.mins = +form.querySelector("#rv-mins").value;
+      if (!p.exam || parseDay(p.exam) <= parseDay(dayKey(new Date()))) { warn.textContent = "Choose an exam date after today."; return; }
+      if (!p.days.length) { warn.textContent = "Choose at least one day."; return; }
+      if (!p.units.length) { warn.textContent = "Choose at least one unit."; return; }
+      p.plan = makePlan(p);
+      if (!p.plan.length) { warn.textContent = "There are no study days before the exam. Pick more days or a later date."; return; }
+      p.done = p.done || {}; save(); revise();
+    }, "primary");
+    if (!p.plan) { save(); return; }
+    save();
+    drawPlan(p);
+  }
+
+  function drawPlan(p) {
+    const today = dayKey(new Date()), done = n => p.plan.filter(s => p.done[s.date]).length;
+    const days = Math.round((parseDay(p.exam) - parseDay(today)) / 86400000);
+    const head = add(app, "div", {class: "card"});
+    const sum = () => { head.innerHTML = `<h3>${days} day${days === 1 ? "" : "s"} to your exam · ${done()} of ${p.plan.length} sessions done</h3><div class="bar"><i style="width:${100 * done() / p.plan.length}%"></i></div>`; };
+    sum();
+    let week = "";
+    for (const s of p.plan) {
+      const d = parseDay(s.date), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const wk = dayKey(mon);
+      if (wk !== week) { week = wk; add(app, "h2", {}, `Week of ${nice(mon)}`); }
+      const t = s.kind === "topic" ? B.topics.find(x => x.id === s.id) : null;
+      const row = add(app, "div", {class: "card q", style: `--unit:${t ? COLOURS[t.unit] : "var(--accent)"}` + (s.date === today ? ";outline:2px solid var(--accent)" : "")});
+      const top = add(row, "label", {class: "row", style: "align-items:center;gap:10px"}), box = add(top, "input", {type: "checkbox", style: "width:20px;height:20px"});
+      box.checked = !!p.done[s.date];
+      box.addEventListener("change", () => { p.done[s.date] = box.checked; save(); sum(); row.style.opacity = box.checked ? .6 : 1; });
+      row.style.opacity = box.checked ? .6 : 1;
+      const tag = s.date === today ? " · today" : s.date < today && !p.done[s.date] ? " · missed" : "";
+      add(top, "strong", {}, `${nice(d)}${tag}`);
+      const links = add(row, "p", {class: "row", style: "margin:8px 0 0"});
+      if (t) {
+        const weak = reviseLevels(t).filter(l => checkOf(t, l) < 2).map(l => l.name);
+        const lesson = lessonLink(t.levels[0].name, t.id);
+        add(row, "div", {}, `<strong>${esc(t.name)}</strong> · ${p.mins} minutes<br>` + (s.n === 0
+          ? `Read the lesson, then practise the skills you have not got yet${weak.length ? ": " + esc(weak.slice(0, 3).join(", ")) : ""}.`
+          : s.n % 3 === 2 ? "Do a mixed set on this topic, then tick off what you can do in the checklist."
+            : `Practise${weak.length ? " " + esc(weak.slice(0, 2).join(" and ")) : " this topic"} until you get them right without help.`));
+        if (lesson) add(links, "a", {class: "btn", href: lesson.replace(/\/\d+$/, "")}, "Read the lesson");
+        add(links, "a", {class: "btn", href: "#/topic/" + t.id}, "Practise");
+      } else if (s.kind === "test") {
+        add(row, "div", {}, `<strong>Timed test</strong> · ${s.full ? "Full: 20 questions, 45 minutes" : "Short: 10 questions, 20 minutes"}<br>Do it with no help, then look at what to revise.`);
+        add(links, "a", {class: "btn", href: "#/test"}, "Start a test");
+      } else {
+        add(row, "div", {}, `<strong>Last look</strong><br>Go through the checklist, fix anything marked "Not yet", and have a look at the Gap Buster mistakes. Then rest.`);
+        add(links, "a", {class: "btn", href: "#/revise/checklist"}, "Checklist");
+        add(links, "a", {class: "btn", href: "#/gaps"}, "Gap Buster");
+      }
+    }
+    button(add(app, "p", {}, ""), "Clear my plan", () => { delete p.plan; p.done = {}; save(); revise(); });
+  }
+
   function results() {
     app.innerHTML = `<h1>Results</h1><p class="soft">Saved on this device only.</p>`;
     const rows = COURSE.map(t => ({t, s: stats(allOf(t))})).filter(r => r.s.tried)
@@ -899,10 +1069,10 @@
     stopClock(); test = null;
     if (window.speechSynthesis) speechSynthesis.cancel();
     const [page = "", arg, sub] = location.hash.replace(/^#\/?/, "").split("/");
-    const pages = {"": home, outcomes: () => window.OUTCOMES_PAGE.page(app, arg), learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps: () => gaps(arg), sheet: () => {
+    const pages = {"": home, outcomes: () => location.replace("#/revise/outcomes" + (arg ? "/" + arg : "")), learn: () => arg ? lessonPage(arg, sub) : learn(), practice, topic: () => topic(arg), gaps: () => gaps(arg), sheet: () => {
       const type = (window.SHEETS || []).find(x => x.id === arg);
       return type ? window.sheetPage(app, type, sub) : practice();
-    }, test: testSetup, exams: () => window.EXAMS.page(app, arg, sub), gym, results};
+    }, test: testSetup, revise: () => revise(arg, sub), exams: () => window.EXAMS.page(app, arg, sub), gym, results};
     const inLesson = page === "learn" && !!arg;
     document.body.classList.toggle("wide", inLesson || page === "sheet");
     if (!inLesson) document.body.classList.remove("teaching");
@@ -911,7 +1081,7 @@
     if (level && page === "topic") runSet(level.name, esc(found.name), () => pick([level], 6), "#/topic/" + found.id);
     else if (level && page === "gym") drill(found, level.name, [level]);
     else (pages[page] || home)();
-    const here = page === "topic" || page === "sheet" ? "practice" : page;
+    const here = page === "topic" || page === "sheet" ? "practice" : page === "exams" ? "revise" : page;
     document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#/" + here));
     tally();
     window.scrollTo(0, 0);
