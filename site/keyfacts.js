@@ -79,17 +79,17 @@
     ["Calculating Gross Annual Pay", {def: ["<strong>Gross pay</strong> is pay before anything is taken off."],
       rule: ["A year is 52 weeks or 12 months."]}],
     ["Pension Contributions: Take Them Off First", {def: ["A <strong>pension</strong> is money saved for when you stop working.",
-        "<strong>Taxable income</strong> is your salary minus your pension contribution."],
-      rule: ["Take your pension off BEFORE you work out income tax."],
-      how: ["Find your pension: a percentage of your salary.", "Taxable income = salary − pension."]}],
+        "<strong>Taxable income</strong> is your salary minus YOUR OWN pension contribution."],
+      rule: ["Only take off what YOU pay in. Never take off what your employer pays.", "Take it off BEFORE you work out income tax."],
+      how: ["Find what you pay in: your percentage of your salary.", "Ignore what your employer pays.", "Taxable income = salary − what you pay in."]}],
     ["Calculating Income Tax", {def: ["The <strong>Personal Allowance</strong> is the first £12,570. No tax is paid on it."],
-      rule: ["Pension off first. Then use the tax bands."],
+      rule: ["Take off your own pension contribution first. Then use the tax bands."],
       how: ["Find the taxable income.", "Find how much is in each band.", "Times each amount by its rate.", "Add up the tax."]}],
     ["Calculating National Insurance", {def: ["<strong>National Insurance</strong> is money taken from pay, as well as tax."],
       rule: ["Do not take the pension off first. Use the full monthly salary."],
       how: ["8% on the part between £1,048 and £4,189.", "2% on the part above £4,189.", "Add them."]}],
     ["Net Monthly Income", {def: ["<strong>Net pay</strong> is what you take home."],
-      rule: ["Net pay = gross pay − pension − income tax − National Insurance."]}]]);
+      rule: ["Net pay = gross pay − your pension contribution − income tax − National Insurance."]}]]);
 
   L("finance-vat-and-lbtt", [
     ["Calculating VAT-Inclusive Prices", {def: ["<strong>VAT</strong> is a tax added to the price of most goods and services."],

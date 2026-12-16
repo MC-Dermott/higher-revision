@@ -128,9 +128,11 @@ def pensions_first(sections):
                 "Zara pays: 6.5% of £32,000 = £2,080",
                 "Her employer pays: 18% of £32,000 = £5,760",
                 "Total into the pension: £2,080 + £5,760 = £7,840",
-                "Only Zara's £2,080 comes off her salary.",
+                "Only the £2,080 Zara pays herself comes off her salary.",
+                "Do NOT take off the employer's £5,760. It was never part of her salary.",
                 "Taxable income: £32,000 − £2,080 = £29,920")],
-        "warnings": ["<p>Working out tax on the full salary. Take your pension off first.</p>"]}
+        "warnings": ["<p>Taking off the employer's contribution. Only take off what the person pays in.</p>",
+                     "<p>Working out tax on the full salary. Take your own pension contribution off first.</p>"]}
     by["B"]["examples"] = [_worked(
         "Fionnlagh's gross annual salary is £48,000. He pays 5% of his salary into a pension. "
         "Calculate the total income tax he pays in a year.",
