@@ -357,6 +357,7 @@ def build_lessons(topics, notes):
     for file, (title, unit, mapping) in worksheet_lessons.WORKSHEETS.items():
         sections = worksheet_lessons.read(worksheet_lessons.LIBRARY / file, save_image,
                                           worksheet_lessons.ANSWER_PICTURES.get(title, ()))
+        sections = worksheet_lessons.LESSON_CHANGES.get(title, lambda s: s)(sections)
         if {s["number"] for s in sections} != set(mapping):
             raise RuntimeError(f"{title}: the worksheet's sections no longer match worksheet_lessons.py")
         shown, built = set(), []
@@ -443,6 +444,9 @@ def main():
                 entry["levels"].append({"name": level or name, "questions": qs,
                                         "exam": bool(level and level.startswith("Exam Style"))})
                 total += len(qs)
+            if name == "Income Tax and National Insurance":      # pensions are taught before tax
+                order = ["Gross Annual Pay", "Overtime and Bonus", "Pension Contributions"]
+                entry["levels"].sort(key=lambda l: order.index(l["name"]) if l["name"] in order else len(order))
             topics.append(entry)
             print(f"{unit} / {name}: {sum(len(l['questions']) for l in entry['levels'])}")
     extra = add_non_calculator(topics)

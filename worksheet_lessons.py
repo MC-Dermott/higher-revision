@@ -58,9 +58,9 @@ WORKSHEETS = {
         3: one(INF, "Keeping Up with Inflation", "Rate of Inflation"),
         4: one(INF, "Insurance Payout", "Premium and Excess", "Expected Cost of Insurance", "Purpose and Risks of Insurance")}),
     "Finance/Questions/Income_Tax_and_National_Insurance_Worksheet.docx": ("Income Tax and National Insurance", "Finance", {
-        "A": one(ITNI, "Gross Annual Pay", "Overtime and Bonus"), "B": one(ITNI, "Income Tax", "Comparing Tax Systems"),
-        "C": one(ITNI, "National Insurance"),
-        "D": one(ITNI, "Net Monthly Income", "Net Annual Salary, Tax Given", "Pension Contributions")}),
+        "A": one(ITNI, "Gross Annual Pay", "Overtime and Bonus"), "P": one(ITNI, "Pension Contributions"),
+        "B": one(ITNI, "Income Tax", "Comparing Tax Systems"), "C": one(ITNI, "National Insurance"),
+        "D": one(ITNI, "Net Monthly Income", "Net Annual Salary, Tax Given")}),
     "Finance/Questions/VAT_and_LBTT_Worksheet.docx": ("VAT and LBTT", "Finance", {
         "A": one(VAT, "VAT-Inclusive Price"), "B": one(VAT, "Price Before VAT"), "C": one(VAT, "VAT Percentage of a Shop"),
         "D": one(VAT, "LBTT", "Stamp Duty and LBTT")}),
@@ -106,6 +106,56 @@ WORKSHEETS = {
         6: one(VT, "Tree Diagrams: Without Replacement and Conditional")}),
 }
 ANSWER_PICTURES = {}
+
+
+# ---------------------------------------------------------------- pensions before tax
+def _worked(intro, *lines):
+    return {"intro": f"<p>{intro}</p>", "lines": [f"<p>{line}</p>" for line in lines]}
+
+
+def pensions_first(sections):
+    """The income tax worksheet teaches pensions last and its tax example has none. Pupils then forget to take the
+    pension off. So the lesson gets a pension section before income tax, and its examples all have a pension."""
+    by = {s["number"]: s for s in sections}
+    pension = {"number": "P", "title": "Pension Contributions: Take Them Off First", "examples": [
+        _worked("Seonaid earns £30,000 a year. She pays 4% of her salary into a pension. "
+                "What salary is her income tax worked out on?",
+                "Pension: 4% of £30,000 = £1,200",
+                "Taxable income: £30,000 − £1,200 = £28,800",
+                "Her income tax is worked out on £28,800, not £30,000."),
+        _worked("Zara earns £32,000 a year. She pays 6.5% into a pension. Her employer pays in 18%. "
+                "What goes into the pension? What salary is taxed?",
+                "Zara pays: 6.5% of £32,000 = £2,080",
+                "Her employer pays: 18% of £32,000 = £5,760",
+                "Total into the pension: £2,080 + £5,760 = £7,840",
+                "Only Zara's £2,080 comes off her salary.",
+                "Taxable income: £32,000 − £2,080 = £29,920")],
+        "warnings": ["<p>Working out tax on the full salary. Take your pension off first.</p>"]}
+    by["B"]["examples"] = [_worked(
+        "Fionnlagh's gross annual salary is £48,000. He pays 5% of his salary into a pension. "
+        "Calculate the total income tax he pays in a year.",
+        "Pension first: 5% of £48,000 = £2,400",
+        "Taxable income: £48,000 − £2,400 = £45,600",
+        "Personal Allowance:  £12,570 taxed at 0%  =  £0",
+        "Starter rate:  £15,397 − £12,570 = £2,827 taxed at 19%  =  £537.13",
+        "Basic rate:  £27,491 − £15,397 = £12,094 taxed at 20%  =  £2,418.80",
+        "Intermediate rate:  £43,662 − £27,491 = £16,171 taxed at 21%  =  £3,395.91",
+        "Higher rate:  £45,600 − £43,662 = £1,938 taxed at 42%  =  £813.96",
+        "Total tax = £537.13 + £2,418.80 + £3,395.91 + £813.96 = £7,165.80")]
+    by["B"]["warnings"].insert(0, "<p>Forgetting the pension. Take it off the salary before you use the tax bands.</p>")
+    by["C"]["examples"] = [_worked(
+        "Mòrag's gross monthly salary is £4,800. She pays 5% into a pension. "
+        "Calculate how much National Insurance she pays in a month.",
+        "Do NOT take the pension off for National Insurance. Use the full £4,800.",
+        "8% band:  £4,189 − £1,048 = £3,141 at 8%  =  £251.28",
+        "2% band:  £4,800 − £4,189 = £611 at 2%  =  £12.22",
+        "Total National Insurance = £251.28 + £12.22 = £263.50")]
+    order = sections[:]
+    order.insert(order.index(by["B"]), pension)
+    return order
+
+
+LESSON_CHANGES = {"Income Tax and National Insurance": pensions_first}
 SPOT_ONLY = {"Modelling/Questions/Modelling_Spot_the_Mistake_Worksheet.docx": ("Modelling: Spot the Mistake", "Modelling")}
 
 
