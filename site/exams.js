@@ -312,6 +312,10 @@
     if (set && !set.keys.every(k => Q[k])) delete store.set;
     if (arg === "set" && store.set) return store.set.marking ? marking(store.set) : doing(store.set);
     if (arg === "t") return topicPage(sub);
+    if (arg === "q" && Q[sub]) {             // one question, from a link: "#/exams/q/<key>"
+      location.replace("#/exams/set");
+      return start(name(Q[sub]), [sub]);
+    }
     home();
   }
 

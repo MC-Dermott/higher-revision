@@ -184,6 +184,23 @@ const riskLesson = BANK.lessons.find(l => l.id === "planning-risk-and-expected-v
 for (const part of global.window.EXTRAS["planning-risk-and-expected-value"].parts)
   check(/Control Measure/.test(riskLesson.sections[part.section - 1].title), "risk sim: wrong lesson section");
 
+// learning outcomes: every lesson, question type and past paper link must exist
+require(path.join(site, "outcomes_data.js"));
+require(path.join(site, "outcomes.js"));
+require(path.join(site, "data/papers.js"));
+let outcomeCount = 0;
+for (const u of global.window.OUTCOMES_PAGE.resolve(BANK)) for (const t of u.topics) for (const o of t.outcomes) {
+  outcomeCount++;
+  for (const [id, s] of o.lessons) check(((BANK.lessons.find(l => l.id === id) || {}).sections || [])[s - 1], `outcome lesson ${id} ${s}`);
+  for (const [id, i] of o.practice) check(((BANK.topics.find(x => x.id === id) || {}).levels || [])[i], `outcome practice ${id} ${i}`);
+  for (const p of o.papers) {
+    const q = global.window.PAPERS.questions[p.key];
+    check(q && (!p.part || q.parts.some(x => x[0].startsWith(p.part))), `outcome past paper ${p.label}`);
+  }
+  check(o.lessons.length, `outcome with no lesson: ${o.text}`);
+}
+console.log(`${outcomeCount} learning outcomes checked`);
+
 if (fails.length) {
   console.log(`${fails.length} FAILURES`);
   console.log(fails.slice(0, 40).join("\n"));
