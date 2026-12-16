@@ -313,3 +313,22 @@ table.xl{margin:0;width:auto}
 .keytag{display:block;color:color-mix(in srgb,var(--k) 70%,var(--ink));font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .keybox p{margin:4px 0}.keybox ol{margin:4px 0;padding-left:22px}
 details.more{margin:10px 0}details.more>summary{cursor:pointer;color:var(--soft);font-weight:600}
+
+/* Which measure should we buy? (risk_sims.js) */
+.risk-stage{border-top:1px dashed var(--line);margin-top:16px;padding-top:6px}
+.risk-stage h4{margin:.4em 0}
+.risk-grid{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);grid-auto-flow:column;gap:3px;max-width:360px;aspect-ratio:1;margin:10px 0}
+.risk-grid i{display:flex;align-items:center;justify-content:center;border-radius:4px;font-style:normal;font-weight:800;font-size:13px;color:#fff;background:var(--line)}
+.risk-grid i.r1,.risk-bars i.r1,.risk-tag.r1{background:#b34a06}
+.risk-grid i.r2,.risk-bars i.r2,.risk-tag.r2{background:#6d28d9}
+.risk-grid i.r12,.risk-bars i.r12{background:linear-gradient(135deg,#b34a06 50%,#6d28d9 50%);font-size:11px}
+.risk-grid i.ok{background:var(--line)}
+.risk-grid i.ok.saved{background:var(--good-bg);color:var(--good);outline:2px solid var(--good);outline-offset:-2px}
+.risk-tag{display:inline-block;color:#fff;border-radius:6px;padding:0 8px;font-weight:700;white-space:nowrap}
+.risk-sum{background:var(--tint);border-radius:8px;padding:8px 13px}
+.risk-bars{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;margin:10px 0}
+.risk-bars .lab-name,.risk-bars .sum{font-weight:700;font-size:16px;white-space:nowrap}
+.risk-bars .risk-track{display:flex;gap:2px;min-width:0}
+.risk-bars i{display:block;height:30px;line-height:30px;overflow:hidden;white-space:nowrap;text-align:center;font-style:normal;font-size:13px;font-weight:700;color:#fff}
+.risk-bars i.price{background:#5b6865}
+@media (max-width:520px){.risk-bars{grid-template-columns:1fr auto}.risk-bars{grid-auto-flow:row dense}.risk-bars .risk-track{grid-column:1/-1}.risk-bars .lab-name{grid-column:1}.risk-bars .sum{grid-column:2}}

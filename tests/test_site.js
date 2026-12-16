@@ -171,6 +171,19 @@ require(path.join(site, "networks_labs.js"));
   expect(mark("mean( x )", r).ok && !mark("Mean(x)", r).ok && !mark("mean(x", r).ok && !mark("mean(X)", r).ok, "R: spaces fine, capitals and brackets matter");
   expect(mark("c(1,2)", {a: "c(1, 2)", code: "r"}).ok && mark("x = c(1,2)", {a: "x <- c(1, 2)", code: "r"}).ok, "R: commas spacing and = for <-");
 }
+// the mitigation simulation: whole squares, and what is left is always the OTHER risk
+require(path.join(site, "risk_sims.js"));
+const riskMaths = global.window.SIMS.mitigationLab.maths;
+for (let i = 0; i < 2000; i++) {
+  const pr = riskMaths.makeProject(), w = riskMaths.work(pr);
+  check(Number.isInteger(w.both) && Number.isInteger(w.none) && w.left.every(Number.isInteger), "risk sim: not whole");
+  check(w.left[0] === pr.p[1] * pr.penalty / 100 && w.left[1] === pr.p[0] * pr.penalty / 100, "risk sim: wrong risk left");
+  check(w.total.every(t => t < w.none) && Math.abs(w.total[0] - w.total[1]) >= 500, "risk sim: choice not clear");
+}
+const riskLesson = BANK.lessons.find(l => l.id === "planning-risk-and-expected-value");
+for (const part of global.window.EXTRAS["planning-risk-and-expected-value"].parts)
+  check(/Control Measure/.test(riskLesson.sections[part.section - 1].title), "risk sim: wrong lesson section");
+
 if (fails.length) {
   console.log(`${fails.length} FAILURES`);
   console.log(fails.slice(0, 40).join("\n"));
