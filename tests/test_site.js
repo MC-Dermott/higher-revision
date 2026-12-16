@@ -33,6 +33,12 @@ for (const lesson of global.window.BANK.lessons) {
 }
 if (noPlain.length) console.log(`lessons still using the app's own wording (plain-English notes to write): ${noPlain.length} of ${global.window.BANK.lessons.length}`);
 if (longSentences.length) { console.log("sentences too long:\n" + longSentences.join("\n")); process.exit(1); }
+require(path.join(site, "keyfacts.js"));
+for (const [id, list] of Object.entries(global.window.KEYFACTS)) {
+  const lesson = global.window.BANK.lessons.find(l => l.id === id);
+  const lost = list.filter(([title]) => !lesson || !lesson.sections.some(x => x.title === title));
+  if (lost.length) { console.log(`key boxes with no section: ${id}: ${lost.map(x => x[0]).join(", ")}`); process.exit(1); }
+}
 const {isCorrect, mark} = require(path.join(site, "check.js"));
 const {BANK, GAPS} = global.window;
 
